@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "campostechnologies-30c28"
+  },
+  "targets": {
+    "campostechnologies-30c28": {
+      "hosting": {
+        "app": [
+          "campostechnologies-30c28"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

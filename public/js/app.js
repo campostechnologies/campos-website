@@ -1,0 +1,526 @@
+/**
+ * CAMPOS TECHNOLOGIES - CLIENT APPLICATION SCRIPT
+ * Real-Time Firestore Synchronization & UI Controllers
+ */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { 
+  getFirestore, 
+  collection, 
+  getDocs, 
+  addDoc, 
+  onSnapshot,
+  serverTimestamp 
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// Firebase Configuration for campostechnologies
+export const firebaseConfig = {
+  apiKey: "AIzaSyDt1DIowo673gZ_XVSjESEykmuAbI_9mno",
+  authDomain: "campostechnologies-30c28.firebaseapp.com",
+  projectId: "campostechnologies-30c28",
+  storageBucket: "campostechnologies-30c28.firebasestorage.app",
+  messagingSenderId: "372832770207",
+  appId: "1:372832770207:web:d845e139d1571838172aaa",
+  measurementId: "G-57D8SYB2YB"
+};
+
+// Initialize Firebase & Firestore
+export const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app);
+
+// WhatsApp Business Contact
+export const WHATSAPP_NUMBER = "918624970855";
+
+// Curated Default Stock (Offline & Fast CDN Fallback)
+export const DEFAULT_LAPTOPS = [
+  {
+    id: "dell-latitude-5430",
+    title: "Dell Latitude 5430",
+    brand: "Dell",
+    processor: "Intel Core i5-1235U (12th Gen)",
+    ram: "16 GB DDR4",
+    storage: "512 GB NVMe SSD",
+    display: '14.0" FHD Anti-Glare IPS',
+    condition: "Grade A+ Refurbished",
+    price: 32500,
+    mrp: 78000,
+    warranty: "3 Months Testing Warranty",
+    status: "available",
+    image: "images/dell-latitude.jpg",
+    description: "Business-class corporate ultrabook with 12th Gen performance, backlit keyboard, Wi-Fi 6, USB Type-C Thunderbolt."
+  },
+  {
+    id: "hp-elitebook-840-g8",
+    title: "HP EliteBook 840 G8",
+    brand: "HP",
+    processor: "Intel Core i5-1145G7 (11th Gen vPro)",
+    ram: "16 GB DDR4",
+    storage: "256 GB NVMe SSD",
+    display: '14.0" FHD Micro-Edge IPS',
+    condition: "Grade A+ Corporate",
+    price: 29500,
+    mrp: 85000,
+    warranty: "3 Months Testing Warranty",
+    status: "available",
+    image: "images/hp-elitebook.jpg",
+    description: "Premium aluminum unibody, Bang & Olufsen audio, fast charging, excellent 5-6 hour battery life."
+  },
+  {
+    id: "lenovo-thinkpad-t480",
+    title: "Lenovo ThinkPad T480",
+    brand: "Lenovo",
+    processor: "Intel Core i5-8250U Quad Core",
+    ram: "16 GB DDR4",
+    storage: "512 GB SSD",
+    display: '14.0" FHD Matte IPS',
+    condition: "Tested Grade A",
+    price: 19500,
+    mrp: 65000,
+    warranty: "1 Month Testing Warranty",
+    status: "available",
+    image: "images/lenovo-thinkpad.jpg",
+    description: "Legendary ThinkPad spill-resistant keyboard, dual battery design, rugged military-grade durability."
+  },
+  {
+    id: "dell-latitude-7490",
+    title: "Dell Latitude 7490",
+    brand: "Dell",
+    processor: "Intel Core i7-8650U (8th Gen)",
+    ram: "16 GB DDR4",
+    storage: "512 GB SSD",
+    display: '14.0" FHD Slim Bezel',
+    condition: "Grade A Refurbished",
+    price: 22000,
+    mrp: 75000,
+    warranty: "1 Month Testing Warranty",
+    status: "sold",
+    image: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=600&auto=format&fit=crop&q=80",
+    description: "Powerful Core i7 processor for coding and multitasking, lightweight carbon fiber reinforced chassis."
+  },
+  {
+    id: "lenovo-thinkpad-x1-carbon",
+    title: "Lenovo ThinkPad X1 Carbon (Gen 7)",
+    brand: "Lenovo",
+    processor: "Intel Core i7-8565U",
+    ram: "16 GB RAM",
+    storage: "512 GB NVMe SSD",
+    display: '14.0" 2K / FHD Dolby Vision',
+    condition: "Grade A+ Ultralight (1.08 kg)",
+    price: 36000,
+    mrp: 120000,
+    warranty: "3 Months Testing Warranty",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1525547719571-a2d4ac8945e2?w=600&auto=format&fit=crop&q=80",
+    description: "Ultra-premium flagship corporate laptop weighing just 1.08kg. High durability, exceptional battery backup."
+  },
+  {
+    id: "hp-probook-440-g7",
+    title: "HP ProBook 440 G7",
+    brand: "HP",
+    processor: "Intel Core i5-10210U (10th Gen)",
+    ram: "8 GB DDR4 (Upgradable to 32GB)",
+    storage: "256 GB NVMe SSD + 1TB HDD",
+    display: '14.0" FHD Anti-Glare',
+    condition: "Grade A Refurbished",
+    price: 24500,
+    mrp: 62000,
+    warranty: "1 Month Testing Warranty",
+    status: "available",
+    image: "https://images.unsplash.com/photo-1531297484001-80022131f5a1?w=600&auto=format&fit=crop&q=80",
+    description: "Dual storage capability with fast NVMe for Windows and 1TB for files. Great for student & office work."
+  }
+];
+
+// Helper: Format Indian Rupee (INR)
+export function formatINR(amount) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0
+  }).format(amount);
+}
+
+// Show Toast Notification
+export function showToast(message, type = 'success') {
+  let toast = document.getElementById('global-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'global-toast';
+    toast.className = 'toast-msg';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = (type === 'success' ? '✅ ' : 'ℹ️ ') + message;
+  toast.classList.add('show');
+  setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3500);
+}
+
+// Generate WhatsApp Enquiry Link
+export function createWhatsAppLink(laptopTitle, price) {
+  const text = encodeURIComponent(
+    `Hello Campos Technologies! I am interested in buying: ${laptopTitle} (Price: ${formatINR(price)}). Is this laptop in stock? Please share delivery and payment details.`
+  );
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
+}
+
+// Generate WhatsApp Repair Link
+export function createWhatsAppRepairLink(laptopModel, problem) {
+  const text = encodeURIComponent(
+    `Hello Campos Technologies! I need laptop repair service for: ${laptopModel}.\nProblem: ${problem}.\nPlease give me an estimate.`
+  );
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
+}
+
+// Render Products Grid & Multi-Photo Gallery Support
+let renderedCatalog = [];
+
+export function renderProducts(laptops, containerId = 'featured-products-grid', activeFilter = 'all', searchTerm = '') {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  renderedCatalog = laptops;
+  const q = (searchTerm || '').trim().toLowerCase();
+
+  const filtered = laptops.filter(laptop => {
+    const matchesTab =
+      activeFilter === 'all' ? true :
+      activeFilter === 'available' ? laptop.status === 'available' :
+      (laptop.brand || '').toLowerCase() === activeFilter.toLowerCase();
+
+    if (!matchesTab) return false;
+    if (!q) return true;
+
+    const hay = `${laptop.title || ''} ${laptop.brand || ''} ${laptop.processor || ''} ${laptop.ram || ''} ${laptop.storage || ''} ${laptop.description || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+        <h3>No laptops found for this filter</h3>
+        <p>Please contact us directly on WhatsApp to check latest offline stock.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = filtered.map(laptop => {
+    const isAvailable = laptop.status === 'available';
+    const waLink = createWhatsAppLink(laptop.title, laptop.price);
+    const photos = Array.isArray(laptop.images) && laptop.images.length > 0 ? laptop.images : (laptop.image ? [laptop.image] : []);
+    const coverImg = photos[0] || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80';
+    const priceNum = Number(laptop.price) || 0;
+    const mrpNum = Number(laptop.mrp) || 0;
+    const discountPct = (mrpNum > priceNum && priceNum > 0) ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
+    const displayLabel = (laptop.display && laptop.display.trim() !== '.') ? laptop.display.split(' ')[0] : '-';
+
+    return `
+      <div class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${laptop.id}">
+        <div class="product-image-box" onclick="window.openProductGallery('${laptop.id}')">
+          <span class="brand-badge">${laptop.brand}</span>
+          <span class="stock-badge ${isAvailable ? 'badge-available' : 'badge-sold'}">
+            ${isAvailable ? 'Available' : 'Sold Out'}
+          </span>
+          <img src="${coverImg}" alt="${laptop.title} - Campos Technologies" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'">
+          <span class="photo-count-badge">
+            ${photos.length > 1 ? `📷 ${photos.length} Photos` : '🔍 View Photo'}
+          </span>
+        </div>
+        <div class="product-body">
+          <h3 class="product-title" style="cursor:pointer;" onclick="window.openProductGallery('${laptop.id}')">${laptop.title}</h3>
+          <span class="product-condition">${laptop.condition || ''} ${laptop.warranty ? '• ' + laptop.warranty : ''}</span>
+          
+          <div class="product-specs">
+            <div class="spec-item" title="Processor">
+              <span class="spec-icon">⚡</span>
+              <span>${(laptop.processor || '').split('(')[0] || '-'}</span>
+            </div>
+            <div class="spec-item" title="RAM">
+              <span class="spec-icon">💾</span>
+              <span>${laptop.ram || '-'}</span>
+            </div>
+            <div class="spec-item" title="Storage">
+              <span class="spec-icon">💽</span>
+              <span>${laptop.storage || '-'}</span>
+            </div>
+            <div class="spec-item" title="Screen">
+              <span class="spec-icon">🖥️</span>
+              <span>${displayLabel}</span>
+            </div>
+          </div>
+
+          <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 12px;">
+            <div class="product-price" style="flex-direction: row; justify-content: space-between; align-items: baseline;">
+              <span class="price-val">${formatINR(priceNum)}</span>
+              ${discountPct > 0 ? `<span class="price-sub"><s>${formatINR(mrpNum)}</s> (${discountPct}% Off)</span>` : ''}
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <button type="button" onclick="window.openProductGallery('${laptop.id}')" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
+                👁️ View Details
+              </button>
+              ${isAvailable ? `
+                <a href="${waLink}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
+                  💬 Enquire
+                </a>
+              ` : `
+                <button class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
+                  Sold Out
+                </button>
+              `}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Product Photo Gallery Lightbox Modal (Supports Multi-Photo Swipe/Click)
+let galleryState = { images: [], idx: 0 };
+
+function ensureGalleryModal() {
+  let overlay = document.getElementById('campos-gallery-modal');
+  if (overlay) return overlay;
+
+  overlay = document.createElement('div');
+  overlay.id = 'campos-gallery-modal';
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal-box">
+      <button class="modal-close" aria-label="Close gallery" id="gallery-close-btn">✕</button>
+      <h3 id="gallery-title" style="font-size: 1.35rem; color: var(--text-main); margin-bottom: 4px; padding-right: 30px;"></h3>
+      <p id="gallery-subtitle" style="font-size: 0.85rem; color: var(--accent); font-weight: 700; margin-bottom: 14px;"></p>
+
+      <div class="gallery-main-wrap">
+        <img id="gallery-main-img" src="" alt="Product Photo">
+        <button class="gallery-nav-btn" id="gallery-prev-btn" style="left: 10px;">‹</button>
+        <button class="gallery-nav-btn" id="gallery-next-btn" style="right: 10px;">›</button>
+      </div>
+
+      <div class="gallery-thumbs" id="gallery-thumbs"></div>
+
+      <p id="gallery-desc" style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;"></p>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+        <div>
+          <span id="gallery-price" style="font-size: 1.4rem; font-weight: 800; color: var(--primary);"></span>
+          <span id="gallery-specs" style="display: block; font-size: 0.78rem; color: var(--text-sub);"></span>
+        </div>
+        <a id="gallery-wa-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 10px 20px;">
+          💬 Enquire on WhatsApp
+        </a>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const closeModal = () => overlay.classList.remove('active');
+  document.getElementById('gallery-close-btn').addEventListener('click', closeModal);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal();
+  });
+
+  document.getElementById('gallery-prev-btn').addEventListener('click', () => {
+    if (galleryState.images.length <= 1) return;
+    galleryState.idx = (galleryState.idx - 1 + galleryState.images.length) % galleryState.images.length;
+    updateGallerySlide();
+  });
+
+  document.getElementById('gallery-next-btn').addEventListener('click', () => {
+    if (galleryState.images.length <= 1) return;
+    galleryState.idx = (galleryState.idx + 1) % galleryState.images.length;
+    updateGallerySlide();
+  });
+
+  return overlay;
+}
+
+function updateGallerySlide() {
+  const mainImg = document.getElementById('gallery-main-img');
+  const thumbsEl = document.getElementById('gallery-thumbs');
+  if (!mainImg) return;
+
+  mainImg.src = galleryState.images[galleryState.idx] || '';
+  if (thumbsEl) {
+    thumbsEl.querySelectorAll('.gallery-thumb-item').forEach((el, i) => {
+      el.classList.toggle('active', i === galleryState.idx);
+    });
+  }
+}
+
+window.openProductGallery = function(productId) {
+  const item = renderedCatalog.find(p => p.id === productId) || DEFAULT_LAPTOPS.find(p => p.id === productId);
+  if (!item) return;
+
+  const overlay = ensureGalleryModal();
+  const photos = Array.isArray(item.images) && item.images.length > 0 ? item.images : (item.image ? [item.image] : []);
+  galleryState = { images: photos, idx: 0 };
+
+  document.getElementById('gallery-title').innerText = item.title || '';
+  document.getElementById('gallery-subtitle').innerText = `${item.condition || ''} ${item.warranty ? '• ' + item.warranty : ''}`;
+  document.getElementById('gallery-desc').innerText = item.description || 'Tested hardware in stock at Alfran Plaza, Panaji, Goa.';
+  const priceNum = Number(item.price) || 0;
+  const mrpNum = Number(item.mrp) || 0;
+  const discountPct = (mrpNum > priceNum && priceNum > 0) ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
+  document.getElementById('gallery-price').innerHTML = discountPct > 0
+    ? `${formatINR(priceNum)} <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-sub); margin-left: 6px;"><s>${formatINR(mrpNum)}</s> (${discountPct}% Off)</span>`
+    : formatINR(priceNum);
+  document.getElementById('gallery-specs').innerText = `${item.processor || ''} | ${item.ram || ''} | ${item.storage || ''} | ${item.display || ''}`;
+
+  const waBtn = document.getElementById('gallery-wa-btn');
+  waBtn.href = createWhatsAppLink(item.title, item.price);
+
+  const prevBtn = document.getElementById('gallery-prev-btn');
+  const nextBtn = document.getElementById('gallery-next-btn');
+  const thumbsEl = document.getElementById('gallery-thumbs');
+
+  if (photos.length <= 1) {
+    prevBtn.style.display = 'none';
+    nextBtn.style.display = 'none';
+    thumbsEl.style.display = 'none';
+  } else {
+    prevBtn.style.display = 'flex';
+    nextBtn.style.display = 'flex';
+    thumbsEl.style.display = 'flex';
+    thumbsEl.innerHTML = photos.map((src, i) => `
+      <div class="gallery-thumb-item ${i === 0 ? 'active' : ''}" data-idx="${i}">
+        <img src="${src}" alt="Thumb ${i + 1}">
+      </div>
+    `).join('');
+
+    thumbsEl.querySelectorAll('.gallery-thumb-item').forEach(el => {
+      el.addEventListener('click', () => {
+        galleryState.idx = Number(el.getAttribute('data-idx'));
+        updateGallerySlide();
+      });
+    });
+  }
+
+  updateGallerySlide();
+  overlay.classList.add('active');
+};
+
+// REAL-TIME LISTENER: Listen to Products in Live Sync
+export function listenToLaptops(callback) {
+  try {
+    const colRef = collection(db, "products");
+    return onSnapshot(colRef, (snapshot) => {
+      if (!snapshot.empty) {
+        const liveList = [];
+        snapshot.forEach(doc => {
+          liveList.push({ id: doc.id, ...doc.data() });
+        });
+        callback(liveList);
+      } else {
+        callback(DEFAULT_LAPTOPS);
+      }
+    }, (error) => {
+      console.warn("Firestore real-time listener error:", error.message);
+      callback(DEFAULT_LAPTOPS);
+    });
+  } catch (err) {
+    console.warn("Real-time listener setup failed, using default:", err);
+    callback(DEFAULT_LAPTOPS);
+  }
+}
+
+// Submit Customer Enquiry to Firestore
+export async function submitEnquiry(data) {
+  try {
+    const docRef = await addDoc(collection(db, "enquiries"), {
+      ...data,
+      createdAt: serverTimestamp(),
+      status: "New"
+    });
+    return { success: true, id: docRef.id };
+  } catch (err) {
+    console.error("Firestore submission error:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+// Document Ready UI Handlers
+document.addEventListener('DOMContentLoaded', () => {
+  // Mobile Nav Toggle
+  const toggleBtn = document.querySelector('.menu-toggle');
+  const navMenu = document.querySelector('.nav-menu');
+  if (toggleBtn && navMenu) {
+    toggleBtn.addEventListener('click', () => {
+      navMenu.classList.toggle('open');
+    });
+  }
+
+  // FAQ Accordion
+  document.querySelectorAll('.faq-question').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = btn.parentElement;
+      item.classList.toggle('open');
+    });
+  });
+
+  // Current active filter & search
+  let currentFilter = 'all';
+  let currentSearch = '';
+  let cachedLaptops = DEFAULT_LAPTOPS;
+
+  // Real-Time Listener Initialization
+  listenToLaptops((liveLaptops) => {
+    cachedLaptops = liveLaptops;
+    renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+  });
+
+  // Search Input Handler (on laptops.html)
+  const searchInput = document.getElementById('laptop-search-input');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      currentSearch = e.target.value;
+      renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+    });
+  }
+
+  // Filter Buttons
+  const filterBtns = document.querySelectorAll('.tab-btn');
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.getAttribute('data-filter') || 'all';
+      renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+    });
+  });
+
+  // Repair Booking Form Handler
+  const repairForm = document.getElementById('repair-booking-form');
+  if (repairForm) {
+    repairForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = repairForm.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Submitting...";
+
+      const model = document.getElementById('repair-model')?.value || 'Not specified';
+      const problem = document.getElementById('repair-problem')?.value || 'No details';
+      const name = document.getElementById('repair-name')?.value || 'Anonymous';
+      const phone = document.getElementById('repair-phone')?.value || '';
+
+      const res = await submitEnquiry({
+        type: 'Repair Booking',
+        customerName: name,
+        phone: phone,
+        laptopModel: model,
+        problemDescription: problem
+      });
+
+      submitBtn.disabled = false;
+      submitBtn.innerText = "Book Repair Service";
+
+      showToast("Repair enquiry submitted successfully! We will contact you shortly.");
+      repairForm.reset();
+
+      if (confirm("Would you like to open WhatsApp now to speak with our technician directly?")) {
+        window.open(createWhatsAppRepairLink(model, problem), '_blank');
+      }
+    });
+  }
+});

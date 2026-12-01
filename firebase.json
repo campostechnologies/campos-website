@@ -1,0 +1,68 @@
+{
+  "hosting": {
+    "public": "public",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "rewrites": [
+      {
+        "source": "/admin",
+        "destination": "/admin.html"
+      },
+      {
+        "source": "/laptops",
+        "destination": "/laptops.html"
+      },
+      {
+        "source": "/repair",
+        "destination": "/repair.html"
+      },
+      {
+        "source": "/delivery",
+        "destination": "/delivery.html"
+      },
+      {
+        "source": "/about",
+        "destination": "/about.html"
+      },
+      {
+        "source": "/contact",
+        "destination": "/contact.html"
+      },
+      {
+        "source": "/second-hand-laptops-panaji",
+        "destination": "/second-hand-laptops-panaji.html"
+      },
+      {
+        "source": "/laptop-repair-panaji",
+        "destination": "/laptop-repair-panaji.html"
+      },
+      {
+        "source": "/chip-level-repair-goa",
+        "destination": "/chip-level-repair-goa.html"
+      },
+      {
+        "source": "/refurbished-laptops-goa",
+        "destination": "/refurbished-laptops-goa.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(html|js|css)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, must-revalidate"
+          }
+        ]
+      }
+    ],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
