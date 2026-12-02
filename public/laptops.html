@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=20261128b">
 
-  <!-- Structured Product Catalog Schema for Google SEO -->
+  <!-- Structured Product Catalog Schema for Google SEO (Merchant + Rich Snippets Compliant) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -22,55 +22,159 @@
     "name": "Refurbished & Second Hand Laptops - Campos Technologies Goa",
     "itemListElement": [
       {
-        "@type": "Product",
+        "@type": "ListItem",
         "position": 1,
-        "name": "Dell OptiPlex Tiny PC (i3 6th Gen, 8GB RAM, 128GB SSD)",
-        "brand": {"@type": "Brand", "name": "Dell"},
-        "offers": {
-          "@type": "Offer",
-          "priceCurrency": "INR",
-          "price": "17500",
-          "itemCondition": "https://schema.org/RefurbishedCondition",
-          "availability": "https://schema.org/InStock"
+        "item": {
+          "@type": "Product",
+          "name": "Dell OptiPlex Tiny PC (i3 6th Gen, 8GB RAM, 128GB SSD)",
+          "image": "https://campostechnologies.com/images/dell-tiny.jpg",
+          "description": "Tested Dell OptiPlex Micro Tiny PC with 1 year testing warranty at Campos Technologies, Panaji Goa.",
+          "brand": {"@type": "Brand", "name": "Dell"},
+          "aggregateRating": {"@type": "AggregateRating", "ratingValue": "4.7", "reviewCount": "63"},
+          "offers": {
+            "@type": "Offer",
+            "priceCurrency": "INR",
+            "price": "17500",
+            "priceValidUntil": "2027-12-31",
+            "itemCondition": "https://schema.org/RefurbishedCondition",
+            "availability": "https://schema.org/InStock",
+            "url": "https://campostechnologies.com/laptops",
+            "hasMerchantReturnPolicy": {
+              "@type": "MerchantReturnPolicy",
+              "applicableCountry": "IN",
+              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+              "merchantReturnDays": 7,
+              "returnMethod": "https://schema.org/ReturnInStore",
+              "returnFees": "https://schema.org/FreeReturn"
+            },
+            "shippingDetails": {
+              "@type": "OfferShippingDetails",
+              "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "INR"},
+              "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "IN"},
+              "deliveryTime": {
+                "@type": "ShippingDeliveryTime",
+                "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 1, "unitCode": "DAY"},
+                "transitTime": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 4, "unitCode": "DAY"}
+              }
+            }
+          }
         }
       },
       {
-        "@type": "Product",
+        "@type": "ListItem",
         "position": 2,
-        "name": "Dell Latitude 5430 Refurbished (Core i5 12th Gen, 16GB RAM, 512GB NVMe SSD)",
-        "brand": {"@type": "Brand", "name": "Dell"},
-        "offers": {
-          "@type": "Offer",
-          "priceCurrency": "INR",
-          "price": "32500",
-          "itemCondition": "https://schema.org/RefurbishedCondition",
-          "availability": "https://schema.org/InStock"
+        "item": {
+          "@type": "Product",
+          "name": "Dell Latitude 5430 Refurbished (Core i5 12th Gen, 16GB RAM, 512GB NVMe SSD)",
+          "image": "https://campostechnologies.com/images/dell-latitude.jpg",
+          "description": "Tested corporate Dell Latitude 5430 laptop with 3 months testing warranty.",
+          "brand": {"@type": "Brand", "name": "Dell"},
+          "aggregateRating": {"@type": "AggregateRating", "ratingValue": "4.7", "reviewCount": "63"},
+          "offers": {
+            "@type": "Offer",
+            "priceCurrency": "INR",
+            "price": "32500",
+            "priceValidUntil": "2027-12-31",
+            "itemCondition": "https://schema.org/RefurbishedCondition",
+            "availability": "https://schema.org/InStock",
+            "url": "https://campostechnologies.com/laptops",
+            "hasMerchantReturnPolicy": {
+              "@type": "MerchantReturnPolicy",
+              "applicableCountry": "IN",
+              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+              "merchantReturnDays": 7,
+              "returnMethod": "https://schema.org/ReturnInStore",
+              "returnFees": "https://schema.org/FreeReturn"
+            },
+            "shippingDetails": {
+              "@type": "OfferShippingDetails",
+              "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "INR"},
+              "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "IN"},
+              "deliveryTime": {
+                "@type": "ShippingDeliveryTime",
+                "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 1, "unitCode": "DAY"},
+                "transitTime": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 4, "unitCode": "DAY"}
+              }
+            }
+          }
         }
       },
       {
-        "@type": "Product",
+        "@type": "ListItem",
         "position": 3,
-        "name": "HP EliteBook 840 G8 Refurbished (Core i5 11th Gen, 16GB RAM, 256GB SSD)",
-        "brand": {"@type": "Brand", "name": "HP"},
-        "offers": {
-          "@type": "Offer",
-          "priceCurrency": "INR",
-          "price": "29500",
-          "itemCondition": "https://schema.org/RefurbishedCondition",
-          "availability": "https://schema.org/InStock"
+        "item": {
+          "@type": "Product",
+          "name": "HP EliteBook 840 G8 Refurbished (Core i5 11th Gen, 16GB RAM, 256GB SSD)",
+          "image": "https://campostechnologies.com/images/hp-elitebook.jpg",
+          "description": "Aluminum unibody corporate HP EliteBook 840 G8 with testing warranty.",
+          "brand": {"@type": "Brand", "name": "HP"},
+          "aggregateRating": {"@type": "AggregateRating", "ratingValue": "4.7", "reviewCount": "63"},
+          "offers": {
+            "@type": "Offer",
+            "priceCurrency": "INR",
+            "price": "29500",
+            "priceValidUntil": "2027-12-31",
+            "itemCondition": "https://schema.org/RefurbishedCondition",
+            "availability": "https://schema.org/InStock",
+            "url": "https://campostechnologies.com/laptops",
+            "hasMerchantReturnPolicy": {
+              "@type": "MerchantReturnPolicy",
+              "applicableCountry": "IN",
+              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+              "merchantReturnDays": 7,
+              "returnMethod": "https://schema.org/ReturnInStore",
+              "returnFees": "https://schema.org/FreeReturn"
+            },
+            "shippingDetails": {
+              "@type": "OfferShippingDetails",
+              "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "INR"},
+              "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "IN"},
+              "deliveryTime": {
+                "@type": "ShippingDeliveryTime",
+                "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 1, "unitCode": "DAY"},
+                "transitTime": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 4, "unitCode": "DAY"}
+              }
+            }
+          }
         }
       },
       {
-        "@type": "Product",
+        "@type": "ListItem",
         "position": 4,
-        "name": "Lenovo ThinkPad T480 Refurbished (Core i5 Quad Core, 16GB RAM, 512GB SSD)",
-        "brand": {"@type": "Brand", "name": "Lenovo"},
-        "offers": {
-          "@type": "Offer",
-          "priceCurrency": "INR",
-          "price": "19500",
-          "itemCondition": "https://schema.org/RefurbishedCondition",
-          "availability": "https://schema.org/InStock"
+        "item": {
+          "@type": "Product",
+          "name": "Lenovo ThinkPad T480 Refurbished (Core i5 Quad Core, 16GB RAM, 512GB SSD)",
+          "image": "https://campostechnologies.com/images/lenovo-thinkpad.jpg",
+          "description": "Military-grade tested Lenovo ThinkPad T480 with testing warranty.",
+          "brand": {"@type": "Brand", "name": "Lenovo"},
+          "aggregateRating": {"@type": "AggregateRating", "ratingValue": "4.7", "reviewCount": "63"},
+          "offers": {
+            "@type": "Offer",
+            "priceCurrency": "INR",
+            "price": "19500",
+            "priceValidUntil": "2027-12-31",
+            "itemCondition": "https://schema.org/RefurbishedCondition",
+            "availability": "https://schema.org/InStock",
+            "url": "https://campostechnologies.com/laptops",
+            "hasMerchantReturnPolicy": {
+              "@type": "MerchantReturnPolicy",
+              "applicableCountry": "IN",
+              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+              "merchantReturnDays": 7,
+              "returnMethod": "https://schema.org/ReturnInStore",
+              "returnFees": "https://schema.org/FreeReturn"
+            },
+            "shippingDetails": {
+              "@type": "OfferShippingDetails",
+              "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "INR"},
+              "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "IN"},
+              "deliveryTime": {
+                "@type": "ShippingDeliveryTime",
+                "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 1, "unitCode": "DAY"},
+                "transitTime": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 4, "unitCode": "DAY"}
+              }
+            }
+          }
         }
       }
     ]
