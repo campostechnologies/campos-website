@@ -6,7 +6,23 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import dns from 'node:dns';
 import { fileURLToPath } from 'node:url';
+
+dns.setDefaultResultOrder('ipv4first');
+
+async function fetchWithRetry(url, options = {}, attempts = 2) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetch(url, options);
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  throw lastErr;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -316,7 +332,7 @@ const server = http.createServer(async (req, res) => {
       let model = (body.model || env.OPENROUTER_MODEL || 'openrouter/free').trim();
 
       const callOr = async (useModel) => {
-        const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        const r = await fetchWithRetry('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${apiKey}`,
@@ -328,7 +344,8 @@ const server = http.createServer(async (req, res) => {
             model: useModel,
             temperature: body.temperature ?? 0.35,
             messages: body.messages || []
-          })
+          }),
+          signal: AbortSignal.timeout(45000)
         });
         const data = await r.json().catch(() => ({}));
         return { r, data };
@@ -357,34 +374,42 @@ const server = http.createServer(async (req, res) => {
       const q = reqUrl.searchParams.get('q') || '';
       const limit = Number(reqUrl.searchParams.get('limit') || 5);
       if (!q) return sendJson(res, 200, { results: [] });
-      const target = `https://duckduckgo.com/html/?q=${encodeURIComponent(q)}`;
-      const r = await fetch(`https://r.jina.ai/${target}`, { signal: AbortSignal.timeout(14000) });
-      const md = await r.text();
-      return sendJson(res, 200, { source: 'Live Web (DuckDuckGo + Jina)', query: q, results: parseDdgMarkdown(md, limit) });
+      try {
+        const target = `https://duckduckgo.com/html/?q=${encodeURIComponent(q)}`;
+        const r = await fetchWithRetry(`https://r.jina.ai/${target}`, { signal: AbortSignal.timeout(15000) });
+        const md = await r.text();
+        return sendJson(res, 200, { source: 'Live Web (DuckDuckGo + Jina)', query: q, results: parseDdgMarkdown(md, limit) });
+      } catch (e) {
+        return sendJson(res, 200, { source: 'Live Web (Fallback)', query: q, results: [], error: e.message });
+      }
     }
 
     if (pathname === '/api/research/url' && req.method === 'GET') {
       const u = reqUrl.searchParams.get('u') || '';
       if (!/^https?:\/\//i.test(u)) return sendJson(res, 400, { error: 'Invalid URL' });
-      const r = await fetch(`https://r.jina.ai/${u}`, { signal: AbortSignal.timeout(14000) });
+      const r = await fetchWithRetry(`https://r.jina.ai/${u}`, { signal: AbortSignal.timeout(15000) });
       const text = await r.text();
       const titleMatch = text.match(/^Title:\s*(.+)$/m);
       return sendJson(res, 200, { url: u, title: titleMatch ? titleMatch[1].trim() : u, excerpt: text.slice(0, 2200) });
     }
 
     if (pathname === '/api/research/geo' && req.method === 'GET') {
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&q=Panaji+Goa&limit=6', {
-        headers: { 'User-Agent': 'CamposTechnologiesLocalAdmin/1.0 (https://campostechnologies.com)' },
-        signal: AbortSignal.timeout(10000)
-      });
-      const data = await r.json();
-      const places = (Array.isArray(data) ? data : []).map((d) => ({
-        name: d.display_name,
-        type: d.type,
-        lat: d.lat,
-        lon: d.lon
-      }));
-      return sendJson(res, 200, { places });
+      try {
+        const r = await fetchWithRetry('https://nominatim.openstreetmap.org/search?format=json&q=Panaji+Goa&limit=6', {
+          headers: { 'User-Agent': 'CamposTechnologiesLocalAdmin/1.0 (https://campostechnologies.com)' },
+          signal: AbortSignal.timeout(12000)
+        });
+        const data = await r.json();
+        const places = (Array.isArray(data) ? data : []).map((d) => ({
+          name: d.display_name,
+          type: d.type,
+          lat: d.lat,
+          lon: d.lon
+        }));
+        return sendJson(res, 200, { places });
+      } catch {
+        return sendJson(res, 200, { places: [] });
+      }
     }
 
     if (pathname === '/api/research/wiki' && req.method === 'GET') {
@@ -537,8 +562,8 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404);
     res.end('Not Found');
   } catch (err) {
-    console.error('[LocalAdmin Error]', err.message);
-    if (!res.headersSent) sendJson(res, 500, { error: err.message });
+    console.error(`[LocalAdmin Error ${pathname}]`, err.cause?.code || err.message);
+    if (!res.headersSent) sendJson(res, 500, { error: err.cause?.code ? `${err.message} (${err.cause.code})` : err.message });
   }
 });
 
