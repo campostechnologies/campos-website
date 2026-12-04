@@ -15,7 +15,7 @@ import {
   setupAiTeamPanel,
   aiAutoFillLaptopForm,
   aiDraftEnquiryReply
-} from './ai-team.js?v=20261204b';
+} from './ai-team.js?v=20261204c';
 
 import { 
   collection, 
@@ -482,7 +482,10 @@ function renderAdminDashboardShell() {
   `;
 
   setupTabs();
-  setupAiTeamPanel(() => ({ inventory: currentInventory, enquiries: currentEnquiries }));
+  setupAiTeamPanel(
+    () => ({ inventory: currentInventory, enquiries: currentEnquiries }),
+    { onStandardizeInventory: standardizeInventorySpecs }
+  );
   document.getElementById('btn-ai-autofill')?.addEventListener('click', aiAutoFillLaptopForm);
   document.getElementById('ai-reply-close')?.addEventListener('click', () => {
     const box = document.getElementById('ai-reply-preview-box');
@@ -902,4 +905,56 @@ function renderEnquiriesTable() {
       if (enq) aiDraftEnquiryReply(enq, currentInventory);
     });
   });
+}
+
+// Auto-standardize RAM & Storage formatting (e.g. "8" -> "8 GB", "128" -> "128 GB SSD")
+async function standardizeInventorySpecs() {
+  const formatRam = (val) => {
+    const s = String(val || '').trim();
+    if (!s) return s;
+    if (/^\d+$/.test(s)) return `${s} GB`;
+    if (/^\d+\s*gb$/i.test(s)) return s.replace(/\s*gb$/i, ' GB');
+    return s;
+  };
+  const formatStorage = (val) => {
+    const s = String(val || '').trim();
+    if (!s) return s;
+    if (/^\d+$/.test(s)) return `${s} GB SSD`;
+    if (/^\d+\s*gb$/i.test(s)) return s.replace(/\s*gb$/i, ' GB SSD');
+    return s;
+  };
+
+  const pendingPatches = [];
+  for (const p of currentInventory) {
+    if (!p.id || p.id.startsWith('temp-')) continue;
+    const nextRam = formatRam(p.ram);
+    const nextStorage = formatStorage(p.storage);
+    if (nextRam !== p.ram || nextStorage !== p.storage) {
+      pendingPatches.push({ id: p.id, title: p.title, ram: nextRam, storage: nextStorage });
+    }
+  }
+
+  if (pendingPatches.length === 0) {
+    showToast('All RAM & Storage labels are already clean!', 'info');
+    return;
+  }
+
+  const previewList = pendingPatches
+    .map((x) => `• ${x.title}: RAM "${x.ram}", Storage "${x.storage}"`)
+    .join('\n');
+  if (!confirm(`Standardize ${pendingPatches.length} product(s) in live Firestore?\n\n${previewList}`)) {
+    return;
+  }
+
+  try {
+    for (const patch of pendingPatches) {
+      await updateDoc(doc(db, "products", patch.id), {
+        ram: patch.ram,
+        storage: patch.storage
+      });
+    }
+    showToast(`✨ Standardized ${pendingPatches.length} product labels live in Firestore!`);
+  } catch (err) {
+    alert("Error updating specs: " + err.message);
+  }
 }
