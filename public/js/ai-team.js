@@ -13,7 +13,13 @@ import {
   fetchWikiHardwareContext,
   fetchConfiguredCustomUrls,
   gatherMultiAgentWebResearch
-} from './web-research.js?v=20261204d';
+} from './web-research.js?v=20261204e';
+import {
+  getSavedGbpClientId,
+  saveGbpClientId,
+  getGoogleBusinessBoxHtml,
+  setupGoogleBusinessHub
+} from './google-business.js?v=20261204e';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const STORAGE_KEY_API = 'campos_openrouter_key';
@@ -453,6 +459,7 @@ Return JSON with keys: "processor", "ram", "storage", "display", "price" (intege
 export function getAiTeamSectionHtml() {
   const savedKey = getSavedApiKey();
   const savedModel = getSavedModel();
+  const savedGbpClientId = getSavedGbpClientId();
   const cfg = getConnectorConfig();
   const autoOn = isAutoPilotEnabled();
   const needsSetup = !savedKey;
@@ -487,15 +494,18 @@ export function getAiTeamSectionHtml() {
             <button type="button" id="btn-run-ai-team" class="btn" style="background: #f39200; color: #fff; font-weight: 700; padding: 10px 18px; border: none; font-size: 0.86rem;">
               ⚡ Run Cycle Now
             </button>
+            <button type="button" id="btn-header-ai-post" class="btn" style="background: #10b981; color: #fff; font-weight: 700; padding: 10px 18px; border: none; font-size: 0.86rem;">
+              📢 AI Post
+            </button>
           </div>
         </div>
       </div>
 
       <!-- Compact Collapsible Setup Drawer (Hidden automatically once API Key is set) -->
       <div id="ai-settings-drawer" style="display: ${needsSetup ? 'block' : 'none'}; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; margin-bottom: 18px;">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: end;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end;">
           <div>
-            <label class="form-label" for="ai-openrouter-key">OpenRouter API Key (Saved locally in browser)</label>
+            <label class="form-label" for="ai-openrouter-key">OpenRouter API Key (Saved locally)</label>
             <input type="password" id="ai-openrouter-key" class="form-control" value="${escapeHtml(savedKey)}" placeholder="sk-or-v1-..." autocomplete="off">
           </div>
           <div>
@@ -503,8 +513,12 @@ export function getAiTeamSectionHtml() {
             <select id="ai-openrouter-model" class="form-control">${modelOptsHtml}</select>
           </div>
           <div>
-            <label class="form-label" for="conn-custom-urls-text">Competitor / Market URLs (Optional, 1 per line)</label>
+            <label class="form-label" for="conn-custom-urls-text">Competitor URLs (Optional)</label>
             <input type="text" id="conn-custom-urls-text" class="form-control" value="${escapeHtml(cfg.customUrls)}" placeholder="https://www.justdial.com/... (optional)">
+          </div>
+          <div>
+            <label class="form-label" for="gbp-oauth-client-id">Google OAuth Client ID (Optional Direct Sync)</label>
+            <input type="text" id="gbp-oauth-client-id" class="form-control" value="${escapeHtml(savedGbpClientId)}" placeholder="xxxx.apps.googleusercontent.com">
           </div>
         </div>
         <div style="display: flex; gap: 10px; margin-top: 12px; align-items: center; flex-wrap: wrap;">
@@ -515,6 +529,9 @@ export function getAiTeamSectionHtml() {
           </span>
         </div>
       </div>
+
+      <!-- Dedicated Google Business Live Desk (AI Post + Real Review Auto-Reply) -->
+      ${getGoogleBusinessBoxHtml()}
 
       <!-- Live Autonomous Activity Log -->
       <div id="ai-team-progress" style="display: none; background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 18px; font-size: 0.84rem; line-height: 1.55; max-height: 170px; overflow-y: auto;"></div>
@@ -881,6 +898,7 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
     localStorage.setItem(STORAGE_KEY_API, val);
     localStorage.setItem(STORAGE_KEY_MODEL, modelVal);
     saveConnectorConfig({ customUrls: urlsInput?.value || '' });
+    saveGbpClientId(document.getElementById('gbp-oauth-client-id')?.value || '');
     if (badge) {
       badge.style.color = '#15803d';
       badge.innerText = `✅ Connected (${val.slice(0, 10)}...${val.slice(-4)})`;
@@ -909,6 +927,13 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
       return;
     }
     executeAutonomousCycle(getStateFn, actions, 'Manual');
+  });
+
+  setupGoogleBusinessHub({
+    callOpenRouterFn: callOpenRouter,
+    getInventoryFn: () => (getStateFn()?.inventory || []),
+    hasApiKeyFn: () => Boolean(getSavedApiKey()),
+    openSetupFn: () => { if (drawer) drawer.style.display = 'block'; }
   });
 
   if (currentReport) {

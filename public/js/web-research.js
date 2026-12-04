@@ -172,18 +172,11 @@ export async function fetchConfiguredCustomUrls() {
 
 /** 4. Goa Local Geo & Landmark Intelligence via OpenStreetMap Nominatim (CORS *) */
 export async function fetchGoaGeoIntelligence() {
-  const queries = [
-    'Panaji Goa',
-    'Alfran Plaza Panaji Goa',
-    'College Panaji Goa',
-    'Porvorim Mapusa Margao Goa'
-  ];
-
-  const settled = await Promise.allSettled(queries.map(async (q) => {
+  try {
     const r = await fetchWithTimeout(
-      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=3`,
+      'https://nominatim.openstreetmap.org/search?format=json&q=Panaji+Goa&limit=6',
       {},
-      9000
+      10000
     );
     if (!r.ok) return [];
     const data = await r.json();
@@ -193,13 +186,9 @@ export async function fetchGoaGeoIntelligence() {
       lat: d.lat,
       lon: d.lon
     }));
-  }));
-
-  const places = [];
-  settled.forEach((s) => {
-    if (s.status === 'fulfilled') places.push(...s.value);
-  });
-  return places.slice(0, 10);
+  } catch {
+    return [];
+  }
 }
 
 /** 5. Hardware & Laptop Spec Research via Wikipedia MediaWiki API (CORS origin=*) */

@@ -19,7 +19,7 @@ import {
   stopAutonomousLoop,
   autoProcessNewEnquiry,
   getAutoDraftForEnquiry
-} from './ai-team.js?v=20261204d';
+} from './ai-team.js?v=20261204e';
 
 import { 
   collection, 
