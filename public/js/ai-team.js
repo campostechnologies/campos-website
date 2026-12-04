@@ -28,12 +28,19 @@ const BUSINESS_CONTEXT = {
 };
 
 const MODEL_OPTIONS = [
-  { id: 'openai/gpt-4o-mini', label: 'OpenAI GPT-4o Mini (Fast & Low Cost)' },
-  { id: 'openai/gpt-4o', label: 'OpenAI GPT-4o (High Quality)' },
-  { id: 'google/gemini-2.5-flash', label: 'Google Gemini 2.5 Flash' },
-  { id: 'anthropic/claude-3.5-sonnet', label: 'Anthropic Claude 3.5 Sonnet' },
-  { id: 'deepseek/deepseek-chat', label: 'DeepSeek Chat' }
+  { id: 'openrouter/free', label: '🆓 OpenRouter Free Auto-Router ($0 Credits OK)' },
+  { id: 'google/gemma-4-31b-it:free', label: '🆓 Google Gemma 4 31B (Free)' },
+  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: '🆓 NVIDIA Nemotron 3 Ultra (Free)' },
+  { id: 'openai/gpt-4o-mini', label: 'OpenAI GPT-4o Mini (Paid / Low Cost)' },
+  { id: 'openai/gpt-4o', label: 'OpenAI GPT-4o (Paid / High Quality)' },
+  { id: 'google/gemini-2.5-flash', label: 'Google Gemini 2.5 Flash (Paid)' },
+  { id: 'anthropic/claude-3.5-sonnet', label: 'Anthropic Claude 3.5 Sonnet (Paid)' },
+  { id: 'deepseek/deepseek-chat', label: 'DeepSeek Chat (Paid)' }
 ];
+
+function isFreeModel(modelId) {
+  return modelId === 'openrouter/free' || modelId.endsWith(':free');
+}
 
 const SITE_PAGES_TO_AUDIT = [
   '/',
@@ -49,7 +56,7 @@ export function getSavedApiKey() {
 }
 
 export function getSavedModel() {
-  return (localStorage.getItem(STORAGE_KEY_MODEL) || 'openai/gpt-4o-mini').trim();
+  return (localStorage.getItem(STORAGE_KEY_MODEL) || 'openrouter/free').trim();
 }
 
 /** Call OpenRouter Chat Completions API from owner's authenticated browser session */
@@ -77,6 +84,15 @@ export async function callOpenRouter(messages, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // Auto-fallback to free router if account has $0 paid credits
+    if (res.status === 402 && !options._retriedFree && !isFreeModel(model)) {
+      const freeModel = 'openrouter/free';
+      localStorage.setItem(STORAGE_KEY_MODEL, freeModel);
+      const selectEl = document.getElementById('ai-openrouter-model');
+      if (selectEl) selectEl.value = freeModel;
+      showToast('0 paid credits — switched to Free OpenRouter model!', 'info');
+      return callOpenRouter(messages, { ...options, model: freeModel, _retriedFree: true });
+    }
     const errMsg = data?.error?.message || `OpenRouter HTTP ${res.status}`;
     throw new Error(errMsg);
   }
@@ -90,7 +106,12 @@ export async function callOpenRouter(messages, options = {}) {
 
 function parseJsonFromModel(text) {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : text.trim();
+  let candidate = fenced ? fenced[1].trim() : text.trim();
+  const firstBrace = candidate.indexOf('{');
+  const lastBrace = candidate.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    candidate = candidate.slice(firstBrace, lastBrace + 1);
+  }
   return JSON.parse(candidate);
 }
 
@@ -626,13 +647,31 @@ export function setupAiTeamPanel(getStateFn) {
       setProgress('🔎 <strong>Agent 1 (SEO &amp; GEO Auditor):</strong> Crawling live Campos Technologies pages &amp; sitemap...');
       const siteData = await collectLiveSiteMetrics();
 
-      setProgress('⚡ Dispatching 4 specialist OpenRouter agents in parallel...');
-      const [seo, gmb, inventoryAudit, enquiryAudit] = await Promise.all([
-        runSeoGeoAgent(siteData),
-        runGmbManagerAgent(inventory, enquiries),
-        runInventoryAgent(inventory),
-        runEnquiriesAgent(enquiries)
-      ]);
+      const activeModel = getSavedModel();
+      let seo;
+      let gmb;
+      let inventoryAudit;
+      let enquiryAudit;
+
+      if (isFreeModel(activeModel)) {
+        setProgress(`🆓 Running agents sequentially on free model (<code>${escapeHtml(activeModel)}</code>) to avoid rate limits...`);
+        setProgress('⏳ Running Agent 1/4: SEO &amp; GEO Auditor...');
+        seo = await runSeoGeoAgent(siteData);
+        setProgress('⏳ Running Agent 2/4: Google Business Manager...');
+        gmb = await runGmbManagerAgent(inventory, enquiries);
+        setProgress('⏳ Running Agent 3/4: Inventory &amp; Merchandising...');
+        inventoryAudit = await runInventoryAgent(inventory);
+        setProgress('⏳ Running Agent 4/4: Customer Enquiry Strategist...');
+        enquiryAudit = await runEnquiriesAgent(enquiries);
+      } else {
+        setProgress('⚡ Dispatching 4 specialist OpenRouter agents in parallel...');
+        [seo, gmb, inventoryAudit, enquiryAudit] = await Promise.all([
+          runSeoGeoAgent(siteData),
+          runGmbManagerAgent(inventory, enquiries),
+          runInventoryAgent(inventory),
+          runEnquiriesAgent(enquiries)
+        ]);
+      }
 
       const fullReport = {
         seo,

@@ -15,7 +15,7 @@ import {
   setupAiTeamPanel,
   aiAutoFillLaptopForm,
   aiDraftEnquiryReply
-} from './ai-team.js?v=20261204';
+} from './ai-team.js?v=20261204b';
 
 import { 
   collection, 
