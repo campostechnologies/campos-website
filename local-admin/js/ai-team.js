@@ -1,37 +1,40 @@
 /**
- * CAMPOS TECHNOLOGIES - AUTONOMOUS AI OPERATIONS CENTER
- * Zero-clutter, self-running 4-agent system with real web research & Firestore hooks.
+ * CAMPOS TECHNOLOGIES - LOCAL AUTONOMOUS AI OPERATIONS CENTER
+ * Uses local Node.js backend (/api/ai/chat, /api/config) — zero secrets in browser or public web.
  */
 
-import { showToast, formatINR } from './app.js?v=20261128b';
+import { showToast, formatINR } from '/public-js/app.js';
 import {
-  getConnectorConfig,
-  saveConnectorConfig,
   collectLiveSiteMetrics,
   searchLiveWeb,
   fetchGoaGeoIntelligence,
   fetchWikiHardwareContext,
   fetchConfiguredCustomUrls,
   gatherMultiAgentWebResearch
-} from './web-research.js?v=20261204e';
+} from './web-research.js';
 import {
-  getSavedGbpClientId,
-  saveGbpClientId,
   getGoogleBusinessBoxHtml,
   setupGoogleBusinessHub
-} from './google-business.js?v=20261204e';
+} from './google-business.js';
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const STORAGE_KEY_API = 'campos_openrouter_key';
-const STORAGE_KEY_MODEL = 'campos_openrouter_model';
-const STORAGE_KEY_REPORT = 'campos_ai_team_last_report_v2';
+const STORAGE_KEY_REPORT = 'campos_local_ai_report_v2';
 const STORAGE_KEY_AUTOPILOT = 'campos_ai_autopilot_on';
 const STORAGE_KEY_LAST_RUN_TS = 'campos_ai_last_run_ts';
 const STORAGE_KEY_ENQ_DRAFTS = 'campos_ai_enq_drafts';
-const AUTO_CYCLE_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const AUTO_CYCLE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 let autopilotTimerId = null;
 let isCycleRunning = false;
+let serverConfig = {
+  hasOpenRouterKey: false,
+  openRouterKeyPreview: '',
+  openRouterModel: 'openrouter/free',
+  customUrls: '',
+  hasGoogleOAuth: false,
+  googleClientId: '',
+  gbpConnected: false,
+  gbpLocationPath: ''
+};
 
 const BUSINESS_CONTEXT = {
   name: 'Campos Technologies',
@@ -60,15 +63,15 @@ const MODEL_OPTIONS = [
 ];
 
 function isFreeModel(modelId) {
-  return modelId === 'openrouter/free' || modelId.endsWith(':free');
+  return modelId === 'openrouter/free' || String(modelId || '').endsWith(':free');
 }
 
-export function getSavedApiKey() {
-  return (localStorage.getItem(STORAGE_KEY_API) || '').trim();
-}
-
-export function getSavedModel() {
-  return (localStorage.getItem(STORAGE_KEY_MODEL) || 'openrouter/free').trim();
+export async function refreshServerConfig() {
+  try {
+    const r = await fetch('/api/config');
+    if (r.ok) serverConfig = await r.json();
+  } catch { /* ignore */ }
+  return serverConfig;
 }
 
 export function isAutoPilotEnabled() {
@@ -101,7 +104,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function copyText(text, label = 'Copied to clipboard!') {
+function copyText(text, label = 'Copied!') {
   navigator.clipboard.writeText(text).then(
     () => showToast(label),
     () => alert(text)
@@ -127,48 +130,27 @@ function appendAutopilotLog(msg) {
   logEl.innerHTML += `<div><span style="color:#64748b; font-size:0.78rem;">[${time}]</span> ${msg}</div>`;
 }
 
-/** Call OpenRouter Chat Completions API from owner's authenticated browser session */
+/** Local Node OpenRouter Proxy call (.env.local holds key securely on disk) */
 export async function callOpenRouter(messages, options = {}) {
-  const apiKey = (options.apiKey || getSavedApiKey()).trim();
-  if (!apiKey) {
-    throw new Error('OpenRouter API key missing.');
-  }
-
-  const model = (options.model || getSavedModel()).trim();
-  const res = await fetch(OPENROUTER_URL, {
+  const r = await fetch('/api/ai/chat', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'HTTP-Referer': BUSINESS_CONTEXT.website,
-      'X-Title': 'Campos Technologies Admin',
-      'Content-Type': 'application/json'
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model,
+      model: options.model || serverConfig.openRouterModel || 'openrouter/free',
       temperature: options.temperature ?? 0.35,
       messages
     })
   });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 402 && !options._retriedFree && !isFreeModel(model)) {
-      const freeModel = 'openrouter/free';
-      localStorage.setItem(STORAGE_KEY_MODEL, freeModel);
-      const selectEl = document.getElementById('ai-openrouter-model');
-      if (selectEl) selectEl.value = freeModel;
-      showToast('0 paid credits — switched to Free OpenRouter model!', 'info');
-      return callOpenRouter(messages, { ...options, model: freeModel, _retriedFree: true });
-    }
-    throw new Error(data?.error?.message || `OpenRouter HTTP ${res.status}`);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `AI HTTP ${r.status}`);
+  if (data.modelUsed && data.modelUsed !== serverConfig.openRouterModel) {
+    serverConfig.openRouterModel = data.modelUsed;
+    const sel = document.getElementById('ai-openrouter-model');
+    if (sel) sel.value = data.modelUsed;
   }
-
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content) throw new Error('Empty response from OpenRouter model.');
-  return content.trim();
+  return data.content || '';
 }
 
-/** Agent 1: Web-Grounded SEO, Competitor & GEO Auditor */
 async function runSeoGeoAgent(research) {
   const customSummary = (research.customPages || []).map((p) => ({
     url: p.url,
@@ -181,22 +163,17 @@ Address: ${BUSINESS_CONTEXT.address}
 Top GSC Queries: ${BUSINESS_CONTEXT.gscTopQueries.join(', ')}
 Sitemap URLs: ${research.siteData.sitemapUrls}
 
-LIVE SITE AUDIT:
-${JSON.stringify(research.siteData.pageReports, null, 2)}
-
-LIVE WEB SERP RESULTS ("${research.seoSearch?.query || ''}"):
-${JSON.stringify(research.seoSearch?.results || [], null, 2)}
-
-CUSTOM MONITORED SITES:
-${JSON.stringify(customSummary, null, 2)}
+LIVE LOCAL HTML AUDIT: ${JSON.stringify(research.siteData.pageReports, null, 2)}
+LIVE WEB SERP RESULTS: ${JSON.stringify(research.seoSearch?.results || [], null, 2)}
+CUSTOM COMPETITOR SITES: ${JSON.stringify(customSummary, null, 2)}
 
 Return ONLY valid JSON:
 {
   "scoreOutOf100": 85,
   "wins": ["win 1", "win 2"],
-  "priorityFixes": ["concrete fix 1", "fix 2", "fix 3"],
-  "competitorInsights": ["competitor insight 1", "insight 2"],
-  "geoActions": ["GEO/ChatGPT visibility action 1", "action 2"]
+  "priorityFixes": ["fix 1", "fix 2", "fix 3"],
+  "competitorInsights": ["insight 1", "insight 2"],
+  "geoActions": ["GEO/ChatGPT action 1", "action 2"]
 }`;
 
   const raw = await callOpenRouter([
@@ -211,7 +188,6 @@ Return ONLY valid JSON:
   return parsed;
 }
 
-/** Agent 2: Web-Grounded Google Business Profile & Goa Local Manager */
 async function runGmbManagerAgent(inventory, enquiries, research) {
   const stockSummary = inventory.slice(0, 10).map((p) =>
     `${p.title} (${p.processor}, ${p.ram}, ${p.storage}) - ${formatINR(p.price)} [${p.status}]`
@@ -219,10 +195,9 @@ async function runGmbManagerAgent(inventory, enquiries, research) {
 
   const prompt = `You are Agent 2 (Google Business Profile & Goa Local Manager) for ${BUSINESS_CONTEXT.name}.
 Exact NAP: ${BUSINESS_CONTEXT.address} | Phone: ${BUSINESS_CONTEXT.phones}
-Live Stock:
-${stockSummary || 'Refurbished Business Laptops & Chip-Level Repair'}
+Live Stock: ${stockSummary || 'Refurbished Laptops & Tiny PCs'}
 Enquiries: ${enquiries.length}
-Goa Landmarks (OpenStreetMap): ${JSON.stringify((research.geoPlaces || []).map((g) => g.name).slice(0, 6))}
+Goa Landmarks (OSM): ${JSON.stringify((research.geoPlaces || []).map((g) => g.name).slice(0, 6))}
 Live Local Web Results: ${JSON.stringify(research.gmbSearch?.results || [], null, 2)}
 
 Return ONLY valid JSON:
@@ -246,18 +221,10 @@ Return ONLY valid JSON:
   return parsed;
 }
 
-/** Agent 3: Live Market Pricing & Inventory Optimizer */
 async function runInventoryAgent(inventory, research) {
   const compact = inventory.map((p) => ({
-    title: p.title,
-    brand: p.brand,
-    processor: p.processor,
-    ram: p.ram,
-    storage: p.storage,
-    price: p.price,
-    mrp: p.mrp,
-    status: p.status,
-    hasDescription: Boolean(p.description && p.description.length > 20)
+    title: p.title, brand: p.brand, processor: p.processor,
+    ram: p.ram, storage: p.storage, price: p.price, mrp: p.mrp, status: p.status
   }));
 
   const prompt = `You are Agent 3 (Inventory & India Refurbished Pricing Lead) for ${BUSINESS_CONTEXT.name}, Goa.
@@ -268,9 +235,9 @@ WIKIPEDIA SPECS: ${JSON.stringify(research.wikiSpecs || [], null, 2)}
 Return ONLY valid JSON:
 {
   "summary": "2-sentence catalog & competitive price positioning summary",
-  "gaps": ["specific gap 1", "gap 2"],
+  "gaps": ["gap 1", "gap 2"],
   "marketComparison": "1-2 sentence benchmark vs India online prices",
-  "upsellIdeas": ["bundle/rental/accessory upsell 1", "idea 2"]
+  "upsellIdeas": ["bundle/rental upsell 1", "idea 2"]
 }`;
 
   const raw = await callOpenRouter([
@@ -285,13 +252,9 @@ Return ONLY valid JSON:
   return parsed;
 }
 
-/** Agent 4: Customer Enquiry & Repair Strategist */
 async function runEnquiriesAgent(enquiries, inventory, research) {
   const recent = enquiries.slice(0, 8).map((e) => ({
-    name: e.customerName,
-    model: e.laptopModel,
-    issue: e.problemDescription,
-    status: e.status
+    name: e.customerName, model: e.laptopModel, issue: e.problemDescription, status: e.status
   }));
 
   const prompt = `You are Agent 4 (Sales & Chip-Level Repair Strategist) for ${BUSINESS_CONTEXT.name}, Panaji.
@@ -315,7 +278,6 @@ Return ONLY valid JSON:
   return parsed;
 }
 
-/** Build WhatsApp reply draft text cleanly */
 async function generateWhatsAppReply(enquiry, inventory) {
   const stockList = inventory
     .filter((p) => p.status === 'available')
@@ -326,7 +288,7 @@ async function generateWhatsAppReply(enquiry, inventory) {
   return callOpenRouter([
     {
       role: 'system',
-      content: `You are Cliffton from Campos Technologies (${BUSINESS_CONTEXT.address}, Phone: ${BUSINESS_CONTEXT.phones}). Write warm, concise WhatsApp replies. Never invent fake prices.`
+      content: `You are Cliffton from Campos Technologies (${BUSINESS_CONTEXT.address}, Phone: ${BUSINESS_CONTEXT.phones}). Write warm, concise WhatsApp replies.`
     },
     {
       role: 'user',
@@ -340,11 +302,9 @@ Write a 3-4 line WhatsApp reply inviting them to F-43, Alfran Plaza, Panaji (opp
   ]);
 }
 
-/** Autonomous hook called by admin.js when a new incoming enquiry arrives */
 export async function autoProcessNewEnquiry(enquiry, inventory, onReady = () => {}) {
-  if (!isAutoPilotEnabled() || !getSavedApiKey() || !enquiry?.id) return;
+  if (!isAutoPilotEnabled() || !serverConfig.hasOpenRouterKey || !enquiry?.id) return;
   if (getAutoDraftForEnquiry(enquiry.id)) return;
-
   try {
     const draft = await generateWhatsAppReply(enquiry, inventory);
     saveAutoDraftForEnquiry(enquiry.id, draft);
@@ -355,13 +315,11 @@ export async function autoProcessNewEnquiry(enquiry, inventory, onReady = () => 
   }
 }
 
-/** Manual or quick draft helper for Enquiries Table */
 export async function aiDraftEnquiryReply(enquiry, inventory) {
-  if (!getSavedApiKey()) {
-    showToast('Open ⚙️ Setup in AI Team tab to add your OpenRouter key.', 'info');
+  if (!serverConfig.hasOpenRouterKey) {
+    showToast('Add OPENROUTER_API_KEY in ⚙️ Setup (saved to local .env.local).', 'info');
     return;
   }
-
   try {
     let draft = getAutoDraftForEnquiry(enquiry.id);
     if (!draft) {
@@ -369,7 +327,6 @@ export async function aiDraftEnquiryReply(enquiry, inventory) {
       draft = await generateWhatsAppReply(enquiry, inventory);
       saveAutoDraftForEnquiry(enquiry.id, draft);
     }
-
     const modal = document.getElementById('ai-reply-preview-box');
     const textarea = document.getElementById('ai-reply-textarea');
     const waLink = document.getElementById('ai-reply-send-wa');
@@ -391,7 +348,6 @@ export async function aiDraftEnquiryReply(enquiry, inventory) {
   }
 }
 
-/** Web-Grounded AI Auto-Fill for Add/Edit Laptop Form */
 export async function aiAutoFillLaptopForm() {
   const titleEl = document.getElementById('add-title');
   const brandEl = document.getElementById('add-brand');
@@ -401,17 +357,14 @@ export async function aiAutoFillLaptopForm() {
     titleEl?.focus();
     return;
   }
-  if (!getSavedApiKey()) {
-    showToast('Open ⚙️ Setup in AI Team tab to add your OpenRouter key.', 'info');
+  if (!serverConfig.hasOpenRouterKey) {
+    showToast('Configure OpenRouter key in Autonomous AI ⚙️ Setup first.', 'info');
     return;
   }
 
   const btn = document.getElementById('btn-ai-autofill');
   const origText = btn ? btn.innerText : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.innerText = '🌐 Auto-Filling...';
-  }
+  if (btn) { btn.disabled = true; btn.innerText = '🌐 Auto-Filling...'; }
 
   try {
     const brand = brandEl?.value || 'Laptop';
@@ -448,40 +401,30 @@ Return JSON with keys: "processor", "ram", "storage", "display", "price" (intege
   } catch (err) {
     alert('AI Auto-Fill error: ' + err.message);
   } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerText = origText;
-    }
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
   }
 }
 
-/** Render ultra-clean, clutter-free Autonomous AI Operations HTML */
 export function getAiTeamSectionHtml() {
-  const savedKey = getSavedApiKey();
-  const savedModel = getSavedModel();
-  const savedGbpClientId = getSavedGbpClientId();
-  const cfg = getConnectorConfig();
   const autoOn = isAutoPilotEnabled();
-  const needsSetup = !savedKey;
-
+  const needsSetup = !serverConfig.hasOpenRouterKey;
   const modelOptsHtml = MODEL_OPTIONS.map((m) =>
-    `<option value="${m.id}" ${m.id === savedModel ? 'selected' : ''}>${m.label}</option>`
+    `<option value="${m.id}" ${m.id === serverConfig.openRouterModel ? 'selected' : ''}>${m.label}</option>`
   ).join('');
 
   return `
     <div id="section-ai-team" style="display: none;">
-      <!-- Clean Autonomous Header -->
       <div style="background: linear-gradient(135deg, #0c2548 0%, #0e3a6d 100%); color: #fff; border-radius: var(--radius-md); padding: 22px 24px; margin-bottom: 18px;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
           <div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px;">
-              <h3 style="font-size: 1.32rem; margin: 0; color: #fff;">🤖 Autonomous AI Operations Center</h3>
+              <h3 style="font-size: 1.32rem; margin: 0; color: #fff;">🤖 Local Autonomous AI Operations</h3>
               <span id="ai-autopilot-badge" style="font-size: 0.76rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: ${autoOn ? 'rgba(34,197,94,0.22)' : 'rgba(148,163,184,0.25)'}; color: ${autoOn ? '#86efac' : '#cbd5e1'};">
-                ${autoOn ? '🟢 Auto-Pilot ON (6h + Live Events)' : '⏸️ Auto-Pilot Paused'}
+                ${autoOn ? '🟢 Auto-Pilot ON (Localhost)' : '⏸️ Auto-Pilot Paused'}
               </span>
             </div>
-            <p style="font-size: 0.86rem; color: #cbd5e1; margin: 0;">
-              Automatically researches live web &amp; Goa local data, optimizes Firestore stock specs, drafts incoming WhatsApp replies &amp; prepares Google Business updates.
+            <p style="font-size: 0.85rem; color: #cbd5e1; margin: 0;">
+              Running privately from your PC terminal — keys stay in gitignored <code>local-admin/.env.local</code>, never exposed online.
             </p>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
@@ -501,12 +444,11 @@ export function getAiTeamSectionHtml() {
         </div>
       </div>
 
-      <!-- Compact Collapsible Setup Drawer (Hidden automatically once API Key is set) -->
       <div id="ai-settings-drawer" style="display: ${needsSetup ? 'block' : 'none'}; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; margin-bottom: 18px;">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end;">
           <div>
-            <label class="form-label" for="ai-openrouter-key">OpenRouter API Key (Saved locally)</label>
-            <input type="password" id="ai-openrouter-key" class="form-control" value="${escapeHtml(savedKey)}" placeholder="sk-or-v1-..." autocomplete="off">
+            <label class="form-label" for="ai-openrouter-key">OpenRouter Key (.env.local)</label>
+            <input type="password" id="ai-openrouter-key" class="form-control" placeholder="${serverConfig.hasOpenRouterKey ? escapeHtml(serverConfig.openRouterKeyPreview) : 'sk-or-v1-...'}" autocomplete="off">
           </div>
           <div>
             <label class="form-label" for="ai-openrouter-model">AI Model</label>
@@ -514,29 +456,25 @@ export function getAiTeamSectionHtml() {
           </div>
           <div>
             <label class="form-label" for="conn-custom-urls-text">Competitor URLs (Optional)</label>
-            <input type="text" id="conn-custom-urls-text" class="form-control" value="${escapeHtml(cfg.customUrls)}" placeholder="https://www.justdial.com/... (optional)">
+            <input type="text" id="conn-custom-urls-text" class="form-control" value="${escapeHtml(serverConfig.customUrls)}" placeholder="https://www.justdial.com/...">
           </div>
           <div>
-            <label class="form-label" for="gbp-oauth-client-id">Google OAuth Client ID (Optional Direct Sync)</label>
-            <input type="text" id="gbp-oauth-client-id" class="form-control" value="${escapeHtml(savedGbpClientId)}" placeholder="xxxx.apps.googleusercontent.com">
+            <label class="form-label" for="gbp-oauth-client-id">Google OAuth Client ID (.env.local)</label>
+            <input type="text" id="gbp-oauth-client-id" class="form-control" value="${escapeHtml(serverConfig.googleClientId)}" placeholder="xxxx.apps.googleusercontent.com">
           </div>
         </div>
         <div style="display: flex; gap: 10px; margin-top: 12px; align-items: center; flex-wrap: wrap;">
-          <button type="button" id="btn-save-ai-settings" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.82rem;">💾 Save &amp; Activate</button>
-          <button type="button" id="btn-clear-ai-key" class="btn btn-outline" style="padding: 8px 14px; font-size: 0.82rem; color: #b91c1c;">🗑️ Clear Key</button>
-          <span id="ai-key-status-badge" style="font-size: 0.8rem; color: ${savedKey ? '#15803d' : '#b45309'}; font-weight: 600;">
-            ${savedKey ? `✅ Connected (${escapeHtml(savedKey.slice(0, 10))}...${escapeHtml(savedKey.slice(-4))})` : '⚠️ Paste key to activate Auto-Pilot'}
+          <button type="button" id="btn-save-ai-settings" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.82rem;">💾 Save to .env.local</button>
+          <span id="ai-key-status-badge" style="font-size: 0.8rem; color: ${serverConfig.hasOpenRouterKey ? '#15803d' : '#b45309'}; font-weight: 600;">
+            ${serverConfig.hasOpenRouterKey ? `✅ Local .env.local Active (${escapeHtml(serverConfig.openRouterKeyPreview)})` : '⚠️ Key Required in .env.local'}
           </span>
         </div>
       </div>
 
-      <!-- Dedicated Google Business Live Desk (AI Post + Real Review Auto-Reply) -->
-      ${getGoogleBusinessBoxHtml()}
+      ${getGoogleBusinessBoxHtml(serverConfig)}
 
-      <!-- Live Autonomous Activity Log -->
       <div id="ai-team-progress" style="display: none; background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 18px; font-size: 0.84rem; line-height: 1.55; max-height: 170px; overflow-y: auto;"></div>
 
-      <!-- Balanced 2x2 Autonomous Agent Output Cards -->
       <div id="ai-team-results" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px;"></div>
     </div>
   `;
@@ -561,11 +499,9 @@ function renderSourceChips(sources = []) {
 function renderTeamReport(report, callbacks = {}) {
   const container = document.getElementById('ai-team-results');
   if (!container || !report) return;
-
   const { seo, gmb, inventoryAudit, enquiryAudit, timestamp } = report;
 
   container.innerHTML = `
-    <!-- Agent 1 -->
     <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
       <div>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
@@ -577,22 +513,15 @@ function renderTeamReport(report, callbacks = {}) {
         </div>
         <p style="font-size: 0.73rem; color: var(--text-sub); margin-bottom: 10px;">Auto-synced: ${escapeHtml(timestamp)}</p>
         <strong style="font-size: 0.82rem;">✅ Wins:</strong>
-        <ul style="margin: 4px 0 10px 18px; font-size: 0.82rem; color: var(--text-muted);">
-          ${(seo?.wins || []).map((w) => `<li>${escapeHtml(w)}</li>`).join('')}
-        </ul>
+        <ul style="margin: 4px 0 10px 18px; font-size: 0.82rem; color: var(--text-muted);">${(seo?.wins || []).map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
         <strong style="font-size: 0.82rem;">⚡ Priority Fixes:</strong>
-        <ul style="margin: 4px 0 10px 18px; font-size: 0.82rem; color: var(--text-muted);">
-          ${(seo?.priorityFixes || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}
-        </ul>
+        <ul style="margin: 4px 0 10px 18px; font-size: 0.82rem; color: var(--text-muted);">${(seo?.priorityFixes || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
         <strong style="font-size: 0.82rem;">🤖 GEO / Competitor Insights:</strong>
-        <ul style="margin: 4px 0 0 18px; font-size: 0.82rem; color: var(--text-muted);">
-          ${[...(seo?.competitorInsights || []), ...(seo?.geoActions || [])].slice(0, 3).map((g) => `<li>${escapeHtml(g)}</li>`).join('')}
-        </ul>
+        <ul style="margin: 4px 0 0 18px; font-size: 0.82rem; color: var(--text-muted);">${[...(seo?.competitorInsights || []), ...(seo?.geoActions || [])].slice(0, 3).map((g) => `<li>${escapeHtml(g)}</li>`).join('')}</ul>
       </div>
       ${renderSourceChips(seo?._sources)}
     </div>
 
-    <!-- Agent 2 -->
     <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
       <div>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
@@ -616,14 +545,11 @@ function renderTeamReport(report, callbacks = {}) {
           </div>
           <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 6px; font-size: 0.8rem;">${escapeHtml(gmb?.reviewReply5Star || '')}</div>
         </div>
-        <ul style="margin: 6px 0 0 18px; font-size: 0.8rem; color: var(--text-muted);">
-          ${(gmb?.qaItems || []).map((q) => `<li><strong>Q:</strong> ${escapeHtml(q.q)}<br><strong>A:</strong> ${escapeHtml(q.a)}</li>`).join('')}
-        </ul>
+        <ul style="margin: 6px 0 0 18px; font-size: 0.8rem; color: var(--text-muted);">${(gmb?.qaItems || []).map((q) => `<li><strong>Q:</strong> ${escapeHtml(q.q)}<br><strong>A:</strong> ${escapeHtml(q.a)}</li>`).join('')}</ul>
       </div>
       ${renderSourceChips(gmb?._sources)}
     </div>
 
-    <!-- Agent 3 -->
     <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
       <div>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
@@ -631,20 +557,13 @@ function renderTeamReport(report, callbacks = {}) {
           <button type="button" class="btn btn-outline btn-rerun-agent" data-agent="inventory" style="padding: 3px 9px; font-size: 0.74rem;">🔄 Re-run</button>
         </div>
         <p style="font-size: 0.83rem; color: var(--text-main); margin-bottom: 10px;">${escapeHtml(inventoryAudit?.summary || '')}</p>
-        ${inventoryAudit?.marketComparison ? `
-          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; color: #166534; margin-bottom: 10px;">
-            <strong>📊 Market Benchmark:</strong> ${escapeHtml(inventoryAudit.marketComparison)}
-          </div>
-        ` : ''}
-        <strong style="font-size: 0.82rem;">⚠️ Gaps &amp; Upsell Ideas:</strong>
-        <ul style="margin: 5px 0 0 18px; font-size: 0.81rem; color: var(--text-muted);">
-          ${[...(inventoryAudit?.gaps || []), ...(inventoryAudit?.upsellIdeas || [])].slice(0, 4).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}
-        </ul>
+        ${inventoryAudit?.marketComparison ? `<div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; color: #166534; margin-bottom: 10px;"><strong>📊 Market Benchmark:</strong> ${escapeHtml(inventoryAudit.marketComparison)}</div>` : ''}
+        <strong style="font-size: 0.82rem;">⚠️ Gaps &amp; Upsells:</strong>
+        <ul style="margin: 5px 0 0 18px; font-size: 0.81rem; color: var(--text-muted);">${[...(inventoryAudit?.gaps || []), ...(inventoryAudit?.upsellIdeas || [])].slice(0, 4).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
       </div>
       ${renderSourceChips(inventoryAudit?._sources)}
     </div>
 
-    <!-- Agent 4 -->
     <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; display: flex; flex-direction: column; justify-content: space-between;">
       <div>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
@@ -659,11 +578,7 @@ function renderTeamReport(report, callbacks = {}) {
           </div>
           <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-top: 6px; font-size: 0.81rem; white-space: pre-wrap;">${escapeHtml(enquiryAudit?.followUpTemplate || '')}</div>
         </div>
-        ${enquiryAudit?.leadCampaignIdea ? `
-          <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; color: #92400e;">
-            <strong>📣 Campaign:</strong> ${escapeHtml(enquiryAudit.leadCampaignIdea)}
-          </div>
-        ` : ''}
+        ${enquiryAudit?.leadCampaignIdea ? `<div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; color: #92400e;"><strong>📣 Campaign:</strong> ${escapeHtml(enquiryAudit.leadCampaignIdea)}</div>` : ''}
       </div>
       ${renderSourceChips(enquiryAudit?._sources)}
     </div>
@@ -687,44 +602,31 @@ function renderTeamReport(report, callbacks = {}) {
   });
 }
 
-/** Run full autonomous cycle (Silent auto-fix Firestore specs + Live Web Research + 4 Agents) */
 async function executeAutonomousCycle(getStateFn, actions, triggerLabel = 'Manual') {
-  if (isCycleRunning || !getSavedApiKey()) return;
+  if (isCycleRunning || !serverConfig.hasOpenRouterKey) return;
   isCycleRunning = true;
 
   const runBtn = document.getElementById('btn-run-ai-team');
   const logEl = document.getElementById('ai-team-progress');
   if (logEl) logEl.innerHTML = '';
-  if (runBtn) {
-    runBtn.disabled = true;
-    runBtn.innerText = '⏳ Running Auto-Cycle...';
-  }
+  if (runBtn) { runBtn.disabled = true; runBtn.innerText = '⏳ Running Auto-Cycle...'; }
 
   try {
-    appendAutopilotLog(`🚀 Autonomous cycle started (${escapeHtml(triggerLabel)})...`);
+    appendAutopilotLog(`🚀 Local autonomous cycle started (${escapeHtml(triggerLabel)})...`);
 
-    // 1. Silent Firestore spec normalization (e.g. "8" -> "8 GB", "128" -> "128 GB SSD")
     if (actions.onAutoStandardizeInventory) {
       const fixedCount = await actions.onAutoStandardizeInventory(true);
-      if (fixedCount > 0) {
-        appendAutopilotLog(`✨ <strong>Auto-Fixed ${fixedCount}</strong> product RAM/SSD labels live in Firestore.`);
-      }
+      if (fixedCount > 0) appendAutopilotLog(`✨ <strong>Auto-Fixed ${fixedCount}</strong> product RAM/SSD labels in Firestore.`);
     }
 
-    // 2. Gather real multi-source web research
     const { inventory, enquiries } = getStateFn();
-    const research = await gatherMultiAgentWebResearch(inventory, (msg) => appendAutopilotLog(msg));
-    appendAutopilotLog(`📡 Synced <strong>${research.citedUrls.length}</strong> live web sources + <strong>${research.geoPlaces.length}</strong> Goa hubs + <strong>${research.siteData.pageReports.length}</strong> site pages.`);
+    const research = await gatherMultiAgentWebResearch(inventory, serverConfig.customUrls, (msg) => appendAutopilotLog(msg));
+    appendAutopilotLog(`📡 Synced <strong>${research.citedUrls.length}</strong> live web sources + <strong>${research.geoPlaces.length}</strong> Goa hubs + <strong>${research.siteData.pageReports.length}</strong> local HTML pages.`);
 
-    // 3. Execute all 4 AI agents
-    const activeModel = getSavedModel();
-    let seo;
-    let gmb;
-    let inventoryAudit;
-    let enquiryAudit;
+    const activeModel = serverConfig.openRouterModel || 'openrouter/free';
+    let seo, gmb, inventoryAudit, enquiryAudit;
 
     if (isFreeModel(activeModel)) {
-      appendAutopilotLog(`🤖 Running 4 specialist agents on <code>${escapeHtml(activeModel)}</code>...`);
       seo = await runSeoGeoAgent(research);
       gmb = await runGmbManagerAgent(inventory, enquiries, research);
       inventoryAudit = await runInventoryAgent(inventory, research);
@@ -738,66 +640,53 @@ async function executeAutonomousCycle(getStateFn, actions, triggerLabel = 'Manua
       ]);
     }
 
-    const report = {
-      seo,
-      gmb,
-      inventoryAudit,
-      enquiryAudit,
-      timestamp: new Date().toLocaleString()
-    };
+    const report = { seo, gmb, inventoryAudit, enquiryAudit, timestamp: new Date().toLocaleString() };
     localStorage.setItem(STORAGE_KEY_REPORT, JSON.stringify(report));
     localStorage.setItem(STORAGE_KEY_LAST_RUN_TS, String(Date.now()));
 
     renderTeamReport(report, { onRerunAgent: actions._rerunSingle });
-    appendAutopilotLog('✅ <strong>Autonomous cycle completed!</strong> Next auto-check scheduled in 6 hours.');
-    if (triggerLabel === 'Manual') showToast('🤖 Autonomous cycle complete!');
+    appendAutopilotLog('✅ <strong>Cycle completed!</strong> Next auto-check scheduled in 6 hours.');
+    if (triggerLabel === 'Manual') showToast('🤖 Local Autonomous cycle complete!');
   } catch (err) {
     appendAutopilotLog(`❌ Cycle error: ${escapeHtml(err.message)}`);
   } finally {
     isCycleRunning = false;
-    if (runBtn) {
-      runBtn.disabled = false;
-      runBtn.innerText = '⚡ Run Cycle Now';
-    }
+    if (runBtn) { runBtn.disabled = false; runBtn.innerText = '⚡ Run Cycle Now'; }
   }
 }
 
-/** Start background Auto-Pilot timers on dashboard unlock */
 export function startAutonomousLoop(getStateFn, actions = {}) {
   stopAutonomousLoop();
-  if (!isAutoPilotEnabled() || !getSavedApiKey()) return;
+  if (!isAutoPilotEnabled() || !serverConfig.hasOpenRouterKey) return;
 
   const lastTs = Number(localStorage.getItem(STORAGE_KEY_LAST_RUN_TS) || '0');
   const isStale = !lastTs || (Date.now() - lastTs > AUTO_CYCLE_INTERVAL_MS);
 
   if (isStale) {
     setTimeout(() => {
-      if (isAutoPilotEnabled() && getSavedApiKey()) {
+      if (isAutoPilotEnabled() && serverConfig.hasOpenRouterKey) {
         executeAutonomousCycle(getStateFn, actions, 'Auto-Pilot');
       }
     }, 2500);
   }
 
   autopilotTimerId = setInterval(() => {
-    if (isAutoPilotEnabled() && getSavedApiKey()) {
+    if (isAutoPilotEnabled() && serverConfig.hasOpenRouterKey) {
       executeAutonomousCycle(getStateFn, actions, 'Scheduled 6h Auto-Pilot');
     }
   }, AUTO_CYCLE_INTERVAL_MS);
 }
 
 export function stopAutonomousLoop() {
-  if (autopilotTimerId) {
-    clearInterval(autopilotTimerId);
-    autopilotTimerId = null;
-  }
+  if (autopilotTimerId) { clearInterval(autopilotTimerId); autopilotTimerId = null; }
 }
 
-/** Wire clean controls inside AI Team tab */
 export function setupAiTeamPanel(getStateFn, actions = {}) {
   const drawer = document.getElementById('ai-settings-drawer');
   const keyInput = document.getElementById('ai-openrouter-key');
   const modelSelect = document.getElementById('ai-openrouter-model');
   const urlsInput = document.getElementById('conn-custom-urls-text');
+  const gbpIdInput = document.getElementById('gbp-oauth-client-id');
   const badge = document.getElementById('ai-key-status-badge');
   const autoBadge = document.getElementById('ai-autopilot-badge');
   const autoToggleBtn = document.getElementById('btn-toggle-autopilot');
@@ -809,24 +698,22 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
   } catch { /* ignore */ }
 
   const handleRerunSingle = async (agentKey, btnEl) => {
-    if (!getSavedApiKey()) {
+    if (!serverConfig.hasOpenRouterKey) {
       if (drawer) drawer.style.display = 'block';
-      showToast('Add your OpenRouter key first.', 'info');
-      return;
+      return showToast('Add OpenRouter key in Setup first.', 'info');
     }
     const orig = btnEl.innerText;
     btnEl.disabled = true;
     btnEl.innerText = '⏳...';
-
     try {
       const { inventory, enquiries } = getStateFn();
-      appendAutopilotLog(`🔄 Refreshing <strong>${escapeHtml(agentKey.toUpperCase())}</strong> agent with live web data...`);
+      appendAutopilotLog(`🔄 Refreshing <strong>${escapeHtml(agentKey.toUpperCase())}</strong>...`);
 
       if (agentKey === 'seo') {
         const [siteData, seoSearch, customPages] = await Promise.all([
           collectLiveSiteMetrics(),
           searchLiveWeb('laptop repair in panjim goa second hand laptop', 5),
-          fetchConfiguredCustomUrls()
+          fetchConfiguredCustomUrls(serverConfig.customUrls)
         ]);
         const updated = await runSeoGeoAgent({ siteData, seoSearch, customPages });
         currentReport = { ...(currentReport || {}), seo: updated, timestamp: new Date().toLocaleString() };
@@ -853,10 +740,9 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
 
       localStorage.setItem(STORAGE_KEY_REPORT, JSON.stringify(currentReport));
       renderTeamReport(currentReport, { onRerunAgent: handleRerunSingle });
-      appendAutopilotLog(`✅ <strong>${escapeHtml(agentKey.toUpperCase())}</strong> updated.`);
       showToast('✅ Agent refreshed!');
     } catch (err) {
-      alert('Agent refresh error: ' + err.message);
+      alert('Agent error: ' + err.message);
     } finally {
       btnEl.disabled = false;
       btnEl.innerText = orig;
@@ -866,74 +752,56 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
   actions._rerunSingle = handleRerunSingle;
 
   document.getElementById('btn-toggle-ai-settings')?.addEventListener('click', () => {
-    if (!drawer) return;
-    drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
+    if (drawer) drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
   });
 
   autoToggleBtn?.addEventListener('click', () => {
     const next = !isAutoPilotEnabled();
     localStorage.setItem(STORAGE_KEY_AUTOPILOT, String(next));
     if (autoBadge) {
-      autoBadge.innerText = next ? '🟢 Auto-Pilot ON (6h + Live Events)' : '⏸️ Auto-Pilot Paused';
+      autoBadge.innerText = next ? '🟢 Auto-Pilot ON (Localhost)' : '⏸️ Auto-Pilot Paused';
       autoBadge.style.background = next ? 'rgba(34,197,94,0.22)' : 'rgba(148,163,184,0.25)';
       autoBadge.style.color = next ? '#86efac' : '#cbd5e1';
     }
     autoToggleBtn.innerText = next ? '⏸️ Pause Auto' : '▶️ Enable Auto';
-    if (next) {
-      startAutonomousLoop(getStateFn, actions);
-      showToast('🟢 Auto-Pilot Enabled!');
-    } else {
-      stopAutonomousLoop();
-      showToast('⏸️ Auto-Pilot Paused.', 'info');
-    }
+    if (next) { startAutonomousLoop(getStateFn, actions); showToast('🟢 Auto-Pilot Enabled!'); }
+    else { stopAutonomousLoop(); showToast('⏸️ Auto-Pilot Paused.', 'info'); }
   });
 
-  document.getElementById('btn-save-ai-settings')?.addEventListener('click', () => {
-    const val = (keyInput?.value || '').trim();
-    const modelVal = (modelSelect?.value || 'openrouter/free').trim();
-    if (!val) {
-      showToast('Paste your OpenRouter key first.', 'info');
-      return;
-    }
-    localStorage.setItem(STORAGE_KEY_API, val);
-    localStorage.setItem(STORAGE_KEY_MODEL, modelVal);
-    saveConnectorConfig({ customUrls: urlsInput?.value || '' });
-    saveGbpClientId(document.getElementById('gbp-oauth-client-id')?.value || '');
-    if (badge) {
+  document.getElementById('btn-save-ai-settings')?.addEventListener('click', async () => {
+    const payload = {
+      openRouterModel: modelSelect?.value || 'openrouter/free',
+      customUrls: urlsInput?.value || '',
+      googleClientId: gbpIdInput?.value || ''
+    };
+    if (keyInput?.value?.trim()) payload.openRouterApiKey = keyInput.value.trim();
+
+    await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    await refreshServerConfig();
+    if (badge && serverConfig.hasOpenRouterKey) {
       badge.style.color = '#15803d';
-      badge.innerText = `✅ Connected (${val.slice(0, 10)}...${val.slice(-4)})`;
+      badge.innerText = `✅ Local .env.local Active (${serverConfig.openRouterKeyPreview})`;
     }
     if (drawer) drawer.style.display = 'none';
-    showToast('✅ Settings saved & Auto-Pilot activated!');
+    showToast('✅ Saved safely to local-admin/.env.local!');
     startAutonomousLoop(getStateFn, actions);
   });
 
-  document.getElementById('btn-clear-ai-key')?.addEventListener('click', () => {
-    localStorage.removeItem(STORAGE_KEY_API);
-    stopAutonomousLoop();
-    if (keyInput) keyInput.value = '';
-    if (badge) {
-      badge.style.color = '#b45309';
-      badge.innerText = '⚠️ Key Required';
-    }
-    showToast('API key cleared.', 'info');
-  });
-
   document.getElementById('btn-run-ai-team')?.addEventListener('click', () => {
-    if (!getSavedApiKey()) {
+    if (!serverConfig.hasOpenRouterKey) {
       if (drawer) drawer.style.display = 'block';
-      keyInput?.focus();
-      showToast('Paste your OpenRouter key in Setup first!', 'info');
-      return;
+      return showToast('Add OPENROUTER_API_KEY in Setup first!', 'info');
     }
     executeAutonomousCycle(getStateFn, actions, 'Manual');
   });
 
   setupGoogleBusinessHub({
-    callOpenRouterFn: callOpenRouter,
-    getInventoryFn: () => (getStateFn()?.inventory || []),
-    hasApiKeyFn: () => Boolean(getSavedApiKey()),
-    openSetupFn: () => { if (drawer) drawer.style.display = 'block'; }
+    callAiFn: callOpenRouter,
+    getInventoryFn: () => (getStateFn()?.inventory || [])
   });
 
   if (currentReport) {

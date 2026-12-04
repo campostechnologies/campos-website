@@ -5,10 +5,6 @@
     "trailingSlash": false,
     "rewrites": [
       {
-        "source": "/admin",
-        "destination": "/admin.html"
-      },
-      {
         "source": "/laptops",
         "destination": "/laptops.html"
       },
