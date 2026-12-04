@@ -14,6 +14,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const ENV_PATH = path.join(__dirname, '.env.local');
 const TOKENS_PATH = path.join(__dirname, 'tokens.json');
+const STORE_PATH = path.join(__dirname, 'store.json');
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.CAMPOS_ADMIN_PORT || 4321);
@@ -73,6 +74,26 @@ function loadTokens() {
 
 function saveTokens(tokens) {
   fs.writeFileSync(TOKENS_PATH, JSON.stringify(tokens, null, 2), 'utf8');
+}
+
+function loadStore() {
+  try {
+    if (!fs.existsSync(STORE_PATH)) return { autopilot: true, lastRunTs: 0, lastReport: null, enquiryDrafts: {} };
+    return { autopilot: true, lastRunTs: 0, lastReport: null, enquiryDrafts: {}, ...JSON.parse(fs.readFileSync(STORE_PATH, 'utf8')) };
+  } catch {
+    return { autopilot: true, lastRunTs: 0, lastReport: null, enquiryDrafts: {} };
+  }
+}
+
+function saveStore(partial) {
+  const current = loadStore();
+  const next = {
+    ...current,
+    ...partial,
+    enquiryDrafts: { ...(current.enquiryDrafts || {}), ...(partial.enquiryDrafts || {}) }
+  };
+  fs.writeFileSync(STORE_PATH, JSON.stringify(next, null, 2), 'utf8');
+  return next;
 }
 
 function sendJson(res, status, data) {
@@ -272,6 +293,17 @@ const server = http.createServer(async (req, res) => {
       if (body.googleClientSecret) updates.GOOGLE_CLIENT_SECRET = String(body.googleClientSecret).trim();
       writeEnvLocal(updates);
       return sendJson(res, 200, { ok: true });
+    }
+
+    // 1b. Persistent Disk State (lastReport, autopilot, enquiryDrafts in store.json)
+    if (pathname === '/api/state' && req.method === 'GET') {
+      return sendJson(res, 200, loadStore());
+    }
+
+    if (pathname === '/api/state' && req.method === 'POST') {
+      const body = await readRequestBody(req);
+      const saved = saveStore(body);
+      return sendJson(res, 200, saved);
     }
 
     // 2. OpenRouter Server Proxy (reads OPENROUTER_API_KEY from .env.local)

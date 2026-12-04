@@ -17,14 +17,11 @@ import {
   setupGoogleBusinessHub
 } from './google-business.js';
 
-const STORAGE_KEY_REPORT = 'campos_local_ai_report_v2';
-const STORAGE_KEY_AUTOPILOT = 'campos_ai_autopilot_on';
-const STORAGE_KEY_LAST_RUN_TS = 'campos_ai_last_run_ts';
-const STORAGE_KEY_ENQ_DRAFTS = 'campos_ai_enq_drafts';
 const AUTO_CYCLE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 let autopilotTimerId = null;
 let isCycleRunning = false;
+let diskState = { autopilot: true, lastRunTs: 0, lastReport: null, enquiryDrafts: {} };
 let serverConfig = {
   hasOpenRouterKey: false,
   openRouterKeyPreview: '',
@@ -68,32 +65,38 @@ function isFreeModel(modelId) {
 
 export async function refreshServerConfig() {
   try {
-    const r = await fetch('/api/config');
-    if (r.ok) serverConfig = await r.json();
+    const [cfgRes, stateRes] = await Promise.all([fetch('/api/config'), fetch('/api/state')]);
+    if (cfgRes.ok) serverConfig = await cfgRes.json();
+    if (stateRes.ok) diskState = await stateRes.json();
   } catch { /* ignore */ }
   return serverConfig;
 }
 
+async function persistDiskState(partial) {
+  diskState = {
+    ...diskState,
+    ...partial,
+    enquiryDrafts: { ...(diskState.enquiryDrafts || {}), ...(partial.enquiryDrafts || {}) }
+  };
+  try {
+    await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(partial)
+    });
+  } catch { /* ignore */ }
+}
+
 export function isAutoPilotEnabled() {
-  const val = localStorage.getItem(STORAGE_KEY_AUTOPILOT);
-  return val === null ? true : val === 'true';
+  return diskState.autopilot !== false;
 }
 
 export function getAutoDraftForEnquiry(enqId) {
-  try {
-    const map = JSON.parse(localStorage.getItem(STORAGE_KEY_ENQ_DRAFTS) || '{}');
-    return map[enqId] || '';
-  } catch {
-    return '';
-  }
+  return (diskState.enquiryDrafts && diskState.enquiryDrafts[enqId]) || '';
 }
 
 function saveAutoDraftForEnquiry(enqId, text) {
-  try {
-    const map = JSON.parse(localStorage.getItem(STORAGE_KEY_ENQ_DRAFTS) || '{}');
-    map[enqId] = text;
-    localStorage.setItem(STORAGE_KEY_ENQ_DRAFTS, JSON.stringify(map));
-  } catch { /* ignore */ }
+  persistDiskState({ enquiryDrafts: { [enqId]: text } });
 }
 
 function escapeHtml(str) {
@@ -641,8 +644,7 @@ async function executeAutonomousCycle(getStateFn, actions, triggerLabel = 'Manua
     }
 
     const report = { seo, gmb, inventoryAudit, enquiryAudit, timestamp: new Date().toLocaleString() };
-    localStorage.setItem(STORAGE_KEY_REPORT, JSON.stringify(report));
-    localStorage.setItem(STORAGE_KEY_LAST_RUN_TS, String(Date.now()));
+    await persistDiskState({ lastReport: report, lastRunTs: Date.now() });
 
     renderTeamReport(report, { onRerunAgent: actions._rerunSingle });
     appendAutopilotLog('✅ <strong>Cycle completed!</strong> Next auto-check scheduled in 6 hours.');
@@ -659,7 +661,7 @@ export function startAutonomousLoop(getStateFn, actions = {}) {
   stopAutonomousLoop();
   if (!isAutoPilotEnabled() || !serverConfig.hasOpenRouterKey) return;
 
-  const lastTs = Number(localStorage.getItem(STORAGE_KEY_LAST_RUN_TS) || '0');
+  const lastTs = Number(diskState.lastRunTs || 0);
   const isStale = !lastTs || (Date.now() - lastTs > AUTO_CYCLE_INTERVAL_MS);
 
   if (isStale) {
@@ -691,11 +693,7 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
   const autoBadge = document.getElementById('ai-autopilot-badge');
   const autoToggleBtn = document.getElementById('btn-toggle-autopilot');
 
-  let currentReport = null;
-  try {
-    const cached = localStorage.getItem(STORAGE_KEY_REPORT);
-    if (cached) currentReport = JSON.parse(cached);
-  } catch { /* ignore */ }
+  let currentReport = diskState.lastReport || null;
 
   const handleRerunSingle = async (agentKey, btnEl) => {
     if (!serverConfig.hasOpenRouterKey) {
@@ -738,7 +736,7 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
         currentReport = { ...(currentReport || {}), enquiryAudit: updated, timestamp: new Date().toLocaleString() };
       }
 
-      localStorage.setItem(STORAGE_KEY_REPORT, JSON.stringify(currentReport));
+      await persistDiskState({ lastReport: currentReport });
       renderTeamReport(currentReport, { onRerunAgent: handleRerunSingle });
       showToast('✅ Agent refreshed!');
     } catch (err) {
@@ -757,7 +755,7 @@ export function setupAiTeamPanel(getStateFn, actions = {}) {
 
   autoToggleBtn?.addEventListener('click', () => {
     const next = !isAutoPilotEnabled();
-    localStorage.setItem(STORAGE_KEY_AUTOPILOT, String(next));
+    persistDiskState({ autopilot: next });
     if (autoBadge) {
       autoBadge.innerText = next ? '🟢 Auto-Pilot ON (Localhost)' : '⏸️ Auto-Pilot Paused';
       autoBadge.style.background = next ? 'rgba(34,197,94,0.22)' : 'rgba(148,163,184,0.25)';
