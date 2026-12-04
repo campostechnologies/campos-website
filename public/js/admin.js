@@ -10,6 +10,13 @@ import {
   showToast 
 } from './app.js?v=20261128b';
 
+import {
+  getAiTeamSectionHtml,
+  setupAiTeamPanel,
+  aiAutoFillLaptopForm,
+  aiDraftEnquiryReply
+} from './ai-team.js?v=20261204';
+
 import { 
   collection, 
   onSnapshot, 
@@ -292,10 +299,11 @@ function renderAdminDashboardShell() {
       </div>
     </div>
 
-    <div class="filter-tabs" style="justify-content: flex-start; margin-bottom: 25px;">
+    <div class="filter-tabs" style="justify-content: flex-start; margin-bottom: 25px; flex-wrap: wrap;">
       <button class="tab-btn active" id="tab-btn-products">📦 Laptop Inventory</button>
       <button class="tab-btn" id="tab-btn-add">➕ Add New Laptop</button>
       <button class="tab-btn" id="tab-btn-enquiries">📩 Customer Enquiries & Bookings</button>
+      <button class="tab-btn" id="tab-btn-ai-team">🤖 AI Team (OpenRouter)</button>
     </div>
 
     <div id="section-inventory">
@@ -327,7 +335,12 @@ function renderAdminDashboardShell() {
 
     <div id="section-add-laptop" style="display: none;">
       <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 30px; max-width: 750px;">
-        <h3 id="add-form-title" style="font-size: 1.3rem; color: var(--text-main); margin-bottom: 20px;">Add New Laptop To Inventory</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;">
+          <h3 id="add-form-title" style="font-size: 1.3rem; color: var(--text-main); margin: 0;">Add New Laptop To Inventory</h3>
+          <button type="button" id="btn-ai-autofill" class="btn btn-outline" style="font-size: 0.82rem; padding: 8px 14px; border-color: #f39200; color: #b45309;">
+            ✨ AI Auto-Fill Specs &amp; SEO
+          </button>
+        </div>
         <form id="add-laptop-form">
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
             <div class="form-group">
@@ -437,6 +450,14 @@ function renderAdminDashboardShell() {
 
     <div id="section-enquiries" style="display: none;">
       <h3 style="font-size: 1.3rem; color: var(--text-main); margin-bottom: 18px;">Customer Leads & Service Bookings (Live Stream)</h3>
+      <div id="ai-reply-preview-box" style="display: none; background: #fff7ed; border: 1px solid #fdba74; border-radius: var(--radius-md); padding: 16px; margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <strong style="color: #9a3412;">🤖 AI Drafted WhatsApp Reply (Editable)</strong>
+          <button type="button" id="ai-reply-close" class="btn btn-outline" style="padding: 3px 10px; font-size: 0.78rem;">✖ Close</button>
+        </div>
+        <textarea id="ai-reply-textarea" class="form-control" rows="4" style="margin-bottom: 10px;"></textarea>
+        <a id="ai-reply-send-wa" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 8px 16px; font-size: 0.85rem;">💬 Send on WhatsApp</a>
+      </div>
       <div class="table-responsive">
         <table class="admin-table">
           <thead>
@@ -456,9 +477,17 @@ function renderAdminDashboardShell() {
         </table>
       </div>
     </div>
+
+    ${getAiTeamSectionHtml()}
   `;
 
   setupTabs();
+  setupAiTeamPanel(() => ({ inventory: currentInventory, enquiries: currentEnquiries }));
+  document.getElementById('btn-ai-autofill')?.addEventListener('click', aiAutoFillLaptopForm);
+  document.getElementById('ai-reply-close')?.addEventListener('click', () => {
+    const box = document.getElementById('ai-reply-preview-box');
+    if (box) box.style.display = 'none';
+  });
   const addForm = document.getElementById('add-laptop-form');
   if (addForm) addForm.addEventListener('submit', handleAddLaptop);
 
@@ -490,15 +519,18 @@ function switchAdminTab(tab) {
   const tabProducts = document.getElementById('tab-btn-products');
   const tabAdd = document.getElementById('tab-btn-add');
   const tabEnquiries = document.getElementById('tab-btn-enquiries');
+  const tabAiTeam = document.getElementById('tab-btn-ai-team');
 
   const secInventory = document.getElementById('section-inventory');
   const secAdd = document.getElementById('section-add-laptop');
   const secEnquiries = document.getElementById('section-enquiries');
+  const secAiTeam = document.getElementById('section-ai-team');
 
-  [tabProducts, tabAdd, tabEnquiries].forEach(b => b.classList.remove('active'));
+  [tabProducts, tabAdd, tabEnquiries, tabAiTeam].forEach(b => b && b.classList.remove('active'));
   secInventory.style.display = 'none';
   secAdd.style.display = 'none';
   secEnquiries.style.display = 'none';
+  if (secAiTeam) secAiTeam.style.display = 'none';
 
   if (tab === 'products') {
     tabProducts.classList.add('active');
@@ -509,6 +541,9 @@ function switchAdminTab(tab) {
   } else if (tab === 'enquiries') {
     tabEnquiries.classList.add('active');
     secEnquiries.style.display = 'block';
+  } else if (tab === 'ai-team') {
+    if (tabAiTeam) tabAiTeam.classList.add('active');
+    if (secAiTeam) secAiTeam.style.display = 'block';
   }
 }
 
@@ -533,6 +568,7 @@ function setupTabs() {
   const tabProducts = document.getElementById('tab-btn-products');
   const tabAdd = document.getElementById('tab-btn-add');
   const tabEnquiries = document.getElementById('tab-btn-enquiries');
+  const tabAiTeam = document.getElementById('tab-btn-ai-team');
 
   tabProducts.addEventListener('click', () => {
     resetFormToAddMode();
@@ -547,6 +583,11 @@ function setupTabs() {
   tabEnquiries.addEventListener('click', () => {
     resetFormToAddMode();
     switchAdminTab('enquiries');
+  });
+
+  tabAiTeam?.addEventListener('click', () => {
+    resetFormToAddMode();
+    switchAdminTab('ai-team');
   });
 }
 
@@ -840,13 +881,25 @@ function renderEnquiriesTable() {
         <td style="max-width: 250px; font-size: 0.82rem; color: var(--text-muted);">${enq.problemDescription || '-'}</td>
         <td><span class="stock-badge badge-available" style="position:static;">${enq.status || 'New'}</span></td>
         <td>
-          ${cleanPhone ? `
-            <a href="${waChat}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 4px 10px; font-size: 0.75rem;">
-              💬 Reply
-            </a>
-          ` : '-'}
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            ${cleanPhone ? `
+              <a href="${waChat}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 4px 10px; font-size: 0.75rem;">
+                💬 Reply
+              </a>
+            ` : ''}
+            <button type="button" class="btn btn-outline btn-ai-draft-enq" data-enq-id="${enq.id}" style="padding: 4px 9px; font-size: 0.75rem;">
+              🤖 AI Draft
+            </button>
+          </div>
         </td>
       </tr>
     `;
   }).join('');
+
+  tbody.querySelectorAll('.btn-ai-draft-enq').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const enq = currentEnquiries.find((e) => e.id === btn.getAttribute('data-enq-id'));
+      if (enq) aiDraftEnquiryReply(enq, currentInventory);
+    });
+  });
 }
