@@ -6,14 +6,7 @@
 const STORAGE_KEY_CONNECTORS = 'campos_web_connectors_v1';
 
 const DEFAULT_CONNECTOR_CONFIG = {
-  enableWebSearch: true,
-  enableOsmGeo: true,
-  enableWikiSpecs: true,
-  enableCustomUrls: true,
-  enableOpenRouterOnline: false,
-  tavilyApiKey: '',
-  customUrls: '',
-  researchTopic: ''
+  customUrls: ''
 };
 
 export const SITE_PAGES_TO_AUDIT = [
@@ -122,44 +115,8 @@ function parseDdgMarkdown(mdText, maxItems = 6) {
   return results;
 }
 
-/** 2. Live Web Search (uses Tavily if configured, else free CORS Jina+DuckDuckGo) */
+/** 2. Live Web Search (free CORS Jina + DuckDuckGo HTML) */
 export async function searchLiveWeb(query, maxResults = 5) {
-  const cfg = getConnectorConfig();
-  if (!cfg.enableWebSearch && !cfg.tavilyApiKey) {
-    return { source: 'disabled', query, results: [] };
-  }
-
-  // Optional Tavily API if owner provided a key
-  if (cfg.tavilyApiKey?.trim()) {
-    try {
-      const r = await fetchWithTimeout('https://api.tavily.com/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          api_key: cfg.tavilyApiKey.trim(),
-          query,
-          search_depth: 'basic',
-          max_results: maxResults
-        })
-      }, 12000);
-      if (r.ok) {
-        const data = await r.json();
-        return {
-          source: 'Tavily Live Search',
-          query,
-          results: (data.results || []).slice(0, maxResults).map((item) => ({
-            title: item.title,
-            url: item.url,
-            snippet: (item.content || '').slice(0, 260)
-          }))
-        };
-      }
-    } catch (e) {
-      console.warn('Tavily fallback to Jina+DDG:', e.message);
-    }
-  }
-
-  // Free live web search via Jina Reader + DuckDuckGo HTML (CORS-enabled)
   try {
     const targetUrl = `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
     const r = await fetchWithTimeout(`https://r.jina.ai/${targetUrl}`, {}, 14000);
@@ -197,7 +154,7 @@ export async function readExternalWebUrl(rawUrl, maxChars = 2400) {
 /** Fetch all configured custom competitor/target websites in parallel */
 export async function fetchConfiguredCustomUrls() {
   const cfg = getConnectorConfig();
-  if (!cfg.enableCustomUrls || !cfg.customUrls?.trim()) return [];
+  if (!cfg.customUrls?.trim()) return [];
   const urls = cfg.customUrls
     .split(/\r?\n|,/)
     .map((u) => u.trim())
@@ -215,9 +172,6 @@ export async function fetchConfiguredCustomUrls() {
 
 /** 4. Goa Local Geo & Landmark Intelligence via OpenStreetMap Nominatim (CORS *) */
 export async function fetchGoaGeoIntelligence() {
-  const cfg = getConnectorConfig();
-  if (!cfg.enableOsmGeo) return [];
-
   const queries = [
     'Panaji Goa',
     'Alfran Plaza Panaji Goa',
@@ -250,8 +204,7 @@ export async function fetchGoaGeoIntelligence() {
 
 /** 5. Hardware & Laptop Spec Research via Wikipedia MediaWiki API (CORS origin=*) */
 export async function fetchWikiHardwareContext(terms = []) {
-  const cfg = getConnectorConfig();
-  if (!cfg.enableWikiSpecs || terms.length === 0) return [];
+  if (terms.length === 0) return [];
 
   const uniqueTerms = [...new Set(terms.map((t) => String(t || '').trim()).filter(Boolean))].slice(0, 3);
   const settled = await Promise.allSettled(uniqueTerms.map(async (term) => {
@@ -274,18 +227,13 @@ export async function fetchWikiHardwareContext(terms = []) {
 
 /** Master Research Bundle: gathers real multi-source web data for all 4 agents */
 export async function gatherMultiAgentWebResearch(inventory = [], onLog = () => {}) {
-  const cfg = getConnectorConfig();
-  const focusTopic = cfg.researchTopic?.trim();
-
-  const seoQuery = focusTopic
-    ? `${focusTopic} Goa`
-    : 'laptop repair in panjim goa second hand laptop';
+  const seoQuery = 'laptop repair in panjim goa second hand laptop';
   const gmbQuery = 'computer shop refurbished laptop panaji goa reviews';
   const leadModel = inventory[0]?.title || 'Dell Latitude refurbished laptop';
   const priceQuery = `${leadModel} refurbished price india`;
   const repairQuery = 'laptop motherboard chip level repair common faults warranty india';
 
-  onLog('🌐 Crawling campostechnologies.com + Live Web Search + OSM Goa + Wikipedia + Custom URLs...');
+  onLog('🌐 Gathering live site metrics, Goa Geo landmarks, Wikipedia specs & live web search...');
 
   const [
     siteData,

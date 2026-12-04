@@ -14,8 +14,12 @@ import {
   getAiTeamSectionHtml,
   setupAiTeamPanel,
   aiAutoFillLaptopForm,
-  aiDraftEnquiryReply
-} from './ai-team.js?v=20261204c';
+  aiDraftEnquiryReply,
+  startAutonomousLoop,
+  stopAutonomousLoop,
+  autoProcessNewEnquiry,
+  getAutoDraftForEnquiry
+} from './ai-team.js?v=20261204d';
 
 import { 
   collection, 
@@ -89,6 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const logoutBtn = document.getElementById('admin-logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
+      stopAutonomousLoop();
       if (unsubscribeProducts) unsubscribeProducts();
       if (unsubscribeEnquiries) unsubscribeEnquiries();
       sessionStorage.removeItem('campos_admin_auth');
@@ -303,7 +308,7 @@ function renderAdminDashboardShell() {
       <button class="tab-btn active" id="tab-btn-products">📦 Laptop Inventory</button>
       <button class="tab-btn" id="tab-btn-add">➕ Add New Laptop</button>
       <button class="tab-btn" id="tab-btn-enquiries">📩 Customer Enquiries & Bookings</button>
-      <button class="tab-btn" id="tab-btn-ai-team">🤖 AI Team (OpenRouter)</button>
+      <button class="tab-btn" id="tab-btn-ai-team">🤖 Autonomous AI</button>
     </div>
 
     <div id="section-inventory">
@@ -484,7 +489,7 @@ function renderAdminDashboardShell() {
   setupTabs();
   setupAiTeamPanel(
     () => ({ inventory: currentInventory, enquiries: currentEnquiries }),
-    { onStandardizeInventory: standardizeInventorySpecs }
+    { onAutoStandardizeInventory: standardizeInventorySpecs }
   );
   document.getElementById('btn-ai-autofill')?.addEventListener('click', aiAutoFillLaptopForm);
   document.getElementById('ai-reply-close')?.addEventListener('click', () => {
@@ -514,8 +519,12 @@ function unlockDashboard() {
   document.getElementById('admin-main-panel').style.display = 'block';
   document.getElementById('admin-logout-btn').style.display = 'inline-flex';
   
-  // Start Real-Time Listeners
+  // Start Real-Time Listeners & Autonomous AI Loop
   startRealTimeListeners();
+  startAutonomousLoop(
+    () => ({ inventory: currentInventory, enquiries: currentEnquiries }),
+    { onAutoStandardizeInventory: standardizeInventorySpecs }
+  );
 }
 
 function switchAdminTab(tab) {
@@ -628,10 +637,13 @@ function startRealTimeListeners() {
     document.getElementById('stat-total-enquiries').innerText = currentEnquiries.length;
     renderEnquiriesTable();
 
-    // Trigger alert and chime on new incoming enquiry
+    // Trigger alert, chime & autonomous AI reply draft on new incoming enquiry
     if (!initialEnquiryLoad && currentEnquiries.length > prevCount) {
       playNotificationChime();
       showToast("🔔 New Customer Enquiry / Booking Received!", "info");
+      if (currentEnquiries[0]) {
+        autoProcessNewEnquiry(currentEnquiries[0], currentInventory, () => renderEnquiriesTable());
+      }
     }
     initialEnquiryLoad = false;
   }, (err) => {
@@ -890,8 +902,8 @@ function renderEnquiriesTable() {
                 💬 Reply
               </a>
             ` : ''}
-            <button type="button" class="btn btn-outline btn-ai-draft-enq" data-enq-id="${enq.id}" style="padding: 4px 9px; font-size: 0.75rem;">
-              🤖 AI Draft
+            <button type="button" class="btn btn-outline btn-ai-draft-enq" data-enq-id="${enq.id}" style="padding: 4px 9px; font-size: 0.75rem; ${getAutoDraftForEnquiry(enq.id) ? 'border-color:#15803d; color:#15803d; font-weight:600;' : ''}">
+              ${getAutoDraftForEnquiry(enq.id) ? '✅ AI Reply Ready' : '🤖 AI Draft'}
             </button>
           </div>
         </td>
@@ -908,7 +920,7 @@ function renderEnquiriesTable() {
 }
 
 // Auto-standardize RAM & Storage formatting (e.g. "8" -> "8 GB", "128" -> "128 GB SSD")
-async function standardizeInventorySpecs() {
+async function standardizeInventorySpecs(silent = false) {
   const formatRam = (val) => {
     const s = String(val || '').trim();
     if (!s) return s;
@@ -935,15 +947,17 @@ async function standardizeInventorySpecs() {
   }
 
   if (pendingPatches.length === 0) {
-    showToast('All RAM & Storage labels are already clean!', 'info');
-    return;
+    if (!silent) showToast('All RAM & Storage labels are already clean!', 'info');
+    return 0;
   }
 
-  const previewList = pendingPatches
-    .map((x) => `• ${x.title}: RAM "${x.ram}", Storage "${x.storage}"`)
-    .join('\n');
-  if (!confirm(`Standardize ${pendingPatches.length} product(s) in live Firestore?\n\n${previewList}`)) {
-    return;
+  if (!silent) {
+    const previewList = pendingPatches
+      .map((x) => `• ${x.title}: RAM "${x.ram}", Storage "${x.storage}"`)
+      .join('\n');
+    if (!confirm(`Standardize ${pendingPatches.length} product(s) in live Firestore?\n\n${previewList}`)) {
+      return 0;
+    }
   }
 
   try {
@@ -953,8 +967,10 @@ async function standardizeInventorySpecs() {
         storage: patch.storage
       });
     }
-    showToast(`✨ Standardized ${pendingPatches.length} product labels live in Firestore!`);
+    if (!silent) showToast(`✨ Standardized ${pendingPatches.length} product labels live in Firestore!`);
+    return pendingPatches.length;
   } catch (err) {
-    alert("Error updating specs: " + err.message);
+    if (!silent) alert("Error updating specs: " + err.message);
+    return 0;
   }
 }
