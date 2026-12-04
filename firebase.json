@@ -43,6 +43,10 @@
       {
         "source": "/refurbished-laptops-goa",
         "destination": "/refurbished-laptops-goa.html"
+      },
+      {
+        "source": "/laptop-rental-goa",
+        "destination": "/laptop-rental-goa.html"
       }
     ],
     "headers": [
