@@ -354,7 +354,8 @@ export async function aiDraftEnquiryReply(enquiry, inventory) {
   }
 }
 
-export async function aiAutoFillLaptopForm() {
+export async function aiAutoFillLaptopForm(mode = 'all') {
+  const safeMode = typeof mode === 'string' ? mode : 'all';
   const titleEl = document.getElementById('add-title');
   const brandEl = document.getElementById('add-brand');
   const title = titleEl?.value?.trim();
@@ -397,14 +398,24 @@ Return JSON with keys: "processor", "ram", "storage", "display", "price" (intege
       const el = document.getElementById(id);
       if (el && val !== undefined && val !== null && val !== '') el.value = val;
     };
-    setIf('add-processor', parsed.processor);
-    setIf('add-ram', parsed.ram);
-    setIf('add-storage', parsed.storage);
-    setIf('add-display', parsed.display);
-    setIf('add-price', parsed.price);
-    setIf('add-mrp', parsed.mrp);
-    setIf('add-description', parsed.description);
-    showToast('✨ Web-grounded specs & SEO description filled!');
+
+    if (safeMode === 'all') {
+      setIf('add-processor', parsed.processor);
+      setIf('add-ram', parsed.ram);
+      setIf('add-storage', parsed.storage);
+      setIf('add-display', parsed.display);
+      setIf('add-price', parsed.price);
+      setIf('add-mrp', parsed.mrp);
+      setIf('add-description', parsed.description);
+      showToast('✨ Web-grounded specs & SEO description filled!');
+    } else if (safeMode === 'desc') {
+      setIf('add-description', parsed.description);
+      showToast('📝 AI SEO description updated!');
+    } else if (safeMode === 'price') {
+      setIf('add-price', parsed.price);
+      setIf('add-mrp', parsed.mrp);
+      showToast('💰 AI India market price suggested!');
+    }
   } catch (err) {
     alert('AI Auto-Fill error: ' + err.message);
   } finally {
