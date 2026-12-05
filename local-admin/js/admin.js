@@ -279,7 +279,7 @@ function renderAdminDashboardShell() {
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
             <div class="form-group"><label class="form-label" for="add-condition">Condition / Grade</label><input type="text" id="add-condition" class="form-control" value="Grade A+ Refurbished"></div>
-            <div class="form-group"><label class="form-label" for="add-warranty">Warranty Terms</label><input type="text" id="add-warranty" class="form-control" value="3 Months Testing Warranty"></div>
+            <div class="form-group"><label class="form-label" for="add-warranty">Warranty Terms</label><input type="text" id="add-warranty" class="form-control" value="6 Months Replacement Warranty / 1 Month Testing Warranty"></div>
           </div>
           <div class="form-group">
             <label class="form-label">Product Photos (Max 5) *</label>

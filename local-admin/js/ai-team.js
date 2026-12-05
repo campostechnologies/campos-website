@@ -393,7 +393,7 @@ LIVE WEB & WIKI REFERENCE:
 ${JSON.stringify({ web: webSearch.results || [], wiki: wikiSpecs }, null, 2)}
 
 Extract and enhance every field cleanly. Return JSON with exact keys:
-- "title": Clean SEO-optimized product title (max 62 chars, e.g. "Dell Latitude 5420 Business Laptop" or "Dell Core i3 10th Gen Refurbished Laptop" — NO prices, NO ₹, NO "|" pipes)
+- "title": Clean short SEO-optimized Laptop Title ONLY (max 55 chars, format "<Brand> <Model/Series> <CPU> Laptop", e.g. "Dell Core i3 10th Gen Refurbished Laptop" — NEVER put RAM, SSD, GB, price, or numbers like 20500 in title!)
 - "brand": Exact one of ["Dell", "HP", "Lenovo", "Apple", "Asus", "Acer", "Other"]
 - "processor": Clean CPU name (e.g. "Intel Core i3-1005G1 (10th Gen)")
 - "ram": Clean standardized RAM (e.g. "8 GB DDR4")
@@ -402,7 +402,7 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
 - "price": Integer INR selling price (MUST use the exact price mentioned in raw details if given, otherwise realistic Goa refurbished price)
 - "mrp": Integer original MRP (typically 2x-2.5x selling price)
 - "condition": Clean grade (e.g. "Grade A+ Refurbished")
-- "warranty": Warranty terms (e.g. "3 Months Testing Warranty")
+- "warranty": Always "6 Months Replacement Warranty / 1 Month Testing Warranty" unless raw details specify a different warranty
 - "description": Persuasive 2-3 sentence Goa/Panaji SEO product description highlighting performance, condition, tested battery/charger & availability at Alfran Plaza, Panaji.`
       }
     ], { expectJson: true });
@@ -413,9 +413,19 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
       if (el && val !== undefined && val !== null && val !== '') el.value = val;
     };
 
+    const detectBrand = (aiBrand, sourceText) => {
+      const text = `${aiBrand || ''} ${sourceText || ''}`.toLowerCase();
+      if (/\b(dell|latitude|optiplex|inspiron|vostro)\b/.test(text)) return 'Dell';
+      if (/\b(hp|elitebook|probook|pavilion)\b/.test(text)) return 'HP';
+      if (/\b(lenovo|thinkpad|ideapad)\b/.test(text)) return 'Lenovo';
+      if (/\b(apple|macbook|imac)\b/.test(text)) return 'Apple';
+      if (/\b(asus|zenbook|vivobook|rog)\b/.test(text)) return 'Asus';
+      if (/\b(acer|aspire|swift|nitro)\b/.test(text)) return 'Acer';
+      return 'Other';
+    };
+
     setIf('add-title', parsed.title);
-    const allowedBrands = ['Dell', 'HP', 'Lenovo', 'Apple', 'Asus', 'Acer', 'Other'];
-    if (allowedBrands.includes(parsed.brand)) setIf('add-brand', parsed.brand);
+    setIf('add-brand', detectBrand(parsed.brand, rawInput));
     setIf('add-processor', parsed.processor);
     setIf('add-ram', parsed.ram);
     setIf('add-storage', parsed.storage);
@@ -423,7 +433,7 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
     setIf('add-price', parsed.price);
     setIf('add-mrp', parsed.mrp);
     setIf('add-condition', parsed.condition);
-    setIf('add-warranty', parsed.warranty);
+    setIf('add-warranty', /\bwarranty\b/i.test(rawInput) ? parsed.warranty : '6 Months Replacement Warranty / 1 Month Testing Warranty');
     setIf('add-description', parsed.description);
     showToast('✨ Full SEO product title, specs, price & description filled!');
   } catch (err) {
