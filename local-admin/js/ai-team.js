@@ -354,14 +354,13 @@ export async function aiDraftEnquiryReply(enquiry, inventory) {
   }
 }
 
-export async function aiAutoFillLaptopForm(mode = 'all') {
-  const safeMode = typeof mode === 'string' ? mode : 'all';
+export async function aiAutoFillLaptopForm() {
+  const rawBox = document.getElementById('ai-raw-product-input');
   const titleEl = document.getElementById('add-title');
-  const brandEl = document.getElementById('add-brand');
-  const title = titleEl?.value?.trim();
-  if (!title) {
-    showToast('Type a Laptop Model Name first (e.g. Dell Latitude 5430)', 'info');
-    titleEl?.focus();
+  const rawInput = rawBox?.value?.trim() || titleEl?.value?.trim();
+  if (!rawInput) {
+    showToast('Type product details in the AI box first (e.g. Dell i5 11th 16GB 512GB rs 28500)', 'info');
+    (rawBox || titleEl)?.focus();
     return;
   }
   if (!serverConfig.hasOpenRouterKey) {
@@ -371,25 +370,40 @@ export async function aiAutoFillLaptopForm(mode = 'all') {
 
   const btn = document.getElementById('btn-ai-autofill');
   const origText = btn ? btn.innerText : '';
-  if (btn) { btn.disabled = true; btn.innerText = '🌐 Auto-Filling...'; }
+  if (btn) { btn.disabled = true; btn.innerText = '🌐 Filling SEO Form...'; }
 
   try {
-    const brand = brandEl?.value || 'Laptop';
-    const cleanSearchName = title.replace(/[₹|,]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanSearch = rawInput.replace(/[₹|,:/]+/g, ' ').replace(/\b(rs|inr)\b/gi, '').replace(/\s+/g, ' ').trim();
     const [webSearch, wikiSpecs] = await Promise.all([
-      searchLiveWeb(`${brand} ${cleanSearchName} specifications refurbished price india`, 4),
-      fetchWikiHardwareContext([cleanSearchName, brand])
+      searchLiveWeb(`${cleanSearch} laptop specifications refurbished price india`, 4),
+      fetchWikiHardwareContext([cleanSearch])
     ]);
 
     const raw = await callOpenRouter([
-      { role: 'system', content: 'You fill Indian refurbished laptop listings using live web research. Return valid JSON only.' },
+      {
+        role: 'system',
+        content: 'You are an expert e-commerce SEO merchandiser for Campos Technologies (Panaji, Goa). Convert raw shopkeeper notes into clean, structured, SEO-friendly laptop product listings. Return valid JSON only.'
+      },
       {
         role: 'user',
-        content: `Model: "${title}" (Brand: ${brand}) for Campos Technologies, Panaji Goa.
-LIVE WEB RESEARCH: ${JSON.stringify(webSearch.results || [], null, 2)}
-WIKIPEDIA SPECS: ${JSON.stringify(wikiSpecs, null, 2)}
+        content: `RAW PRODUCT DETAILS FROM OWNER:
+"${rawInput}"
 
-Return JSON with keys: "processor", "ram", "storage", "display", "price" (integer INR), "mrp" (integer INR), "description" (2-sentence persuasive listing mentioning Grade-A condition, warranty & Panaji store pickup).`
+LIVE WEB & WIKI REFERENCE:
+${JSON.stringify({ web: webSearch.results || [], wiki: wikiSpecs }, null, 2)}
+
+Extract and enhance every field cleanly. Return JSON with exact keys:
+- "title": Clean SEO-optimized product title (max 62 chars, e.g. "Dell Latitude 5420 Business Laptop" or "Dell Core i3 10th Gen Refurbished Laptop" — NO prices, NO ₹, NO "|" pipes)
+- "brand": Exact one of ["Dell", "HP", "Lenovo", "Apple", "Asus", "Acer", "Other"]
+- "processor": Clean CPU name (e.g. "Intel Core i3-1005G1 (10th Gen)")
+- "ram": Clean standardized RAM (e.g. "8 GB DDR4")
+- "storage": Clean standardized Storage (e.g. "256 GB NVMe SSD")
+- "display": Display spec (e.g. "15.6\\" FHD Anti-Glare")
+- "price": Integer INR selling price (MUST use the exact price mentioned in raw details if given, otherwise realistic Goa refurbished price)
+- "mrp": Integer original MRP (typically 2x-2.5x selling price)
+- "condition": Clean grade (e.g. "Grade A+ Refurbished")
+- "warranty": Warranty terms (e.g. "3 Months Testing Warranty")
+- "description": Persuasive 2-3 sentence Goa/Panaji SEO product description highlighting performance, condition, tested battery/charger & availability at Alfran Plaza, Panaji.`
       }
     ], { expectJson: true });
 
@@ -399,23 +413,19 @@ Return JSON with keys: "processor", "ram", "storage", "display", "price" (intege
       if (el && val !== undefined && val !== null && val !== '') el.value = val;
     };
 
-    if (safeMode === 'all') {
-      setIf('add-processor', parsed.processor);
-      setIf('add-ram', parsed.ram);
-      setIf('add-storage', parsed.storage);
-      setIf('add-display', parsed.display);
-      setIf('add-price', parsed.price);
-      setIf('add-mrp', parsed.mrp);
-      setIf('add-description', parsed.description);
-      showToast('✨ Web-grounded specs & SEO description filled!');
-    } else if (safeMode === 'desc') {
-      setIf('add-description', parsed.description);
-      showToast('📝 AI SEO description updated!');
-    } else if (safeMode === 'price') {
-      setIf('add-price', parsed.price);
-      setIf('add-mrp', parsed.mrp);
-      showToast('💰 AI India market price suggested!');
-    }
+    setIf('add-title', parsed.title);
+    const allowedBrands = ['Dell', 'HP', 'Lenovo', 'Apple', 'Asus', 'Acer', 'Other'];
+    if (allowedBrands.includes(parsed.brand)) setIf('add-brand', parsed.brand);
+    setIf('add-processor', parsed.processor);
+    setIf('add-ram', parsed.ram);
+    setIf('add-storage', parsed.storage);
+    setIf('add-display', parsed.display);
+    setIf('add-price', parsed.price);
+    setIf('add-mrp', parsed.mrp);
+    setIf('add-condition', parsed.condition);
+    setIf('add-warranty', parsed.warranty);
+    setIf('add-description', parsed.description);
+    showToast('✨ Full SEO product title, specs, price & description filled!');
   } catch (err) {
     alert('AI Auto-Fill error: ' + err.message);
   } finally {

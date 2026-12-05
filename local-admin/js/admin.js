@@ -251,25 +251,12 @@ function renderAdminDashboardShell() {
 
     <div id="section-add-laptop" style="display: none;">
       <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 30px; max-width: 750px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;">
-          <h3 id="add-form-title" style="font-size: 1.3rem; color: var(--text-main); margin: 0;">Add New Laptop To Inventory</h3>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <select id="add-config-dropdown" class="form-control" style="width: auto; min-width: 215px; font-size: 0.82rem; padding: 8px 12px; border-color: #f39200; font-weight: 600;">
-              <option value="">⚙️ Quick Configure...</option>
-              <optgroup label="Instant Config Presets">
-                <option value="preset-i3-budget">💻 Budget i3 (8 GB • 256 GB SSD • ₹17,500)</option>
-                <option value="preset-i5-pro">💼 Corporate i5 11th (16 GB • 512 GB • ₹28,500)</option>
-                <option value="preset-i5-12">🚀 Ultra i5 12th (16 GB • 512 GB NVMe • ₹34,500)</option>
-                <option value="preset-tiny">🖥️ Tiny Mini PC (i3/i5 • 8 GB • 256 GB • ₹15,500)</option>
-                <option value="preset-mac">🍎 MacBook Air M1/M2 (8 GB • 256 GB • ₹48,500)</option>
-              </optgroup>
-              <optgroup label="AI Configure Actions">
-                <option value="ai-all">✨ AI Auto-Fill All Specs &amp; Price</option>
-                <option value="ai-desc">📝 AI Generate SEO Description Only</option>
-                <option value="ai-price">💰 AI Suggest Market Price Only</option>
-              </optgroup>
-            </select>
-            <button type="button" id="btn-ai-autofill" class="btn btn-outline" style="font-size: 0.82rem; padding: 8px 14px; border-color: #f39200; color: #b45309;">✨ AI Auto-Fill Specs &amp; SEO</button>
+        <h3 id="add-form-title" style="font-size: 1.3rem; color: var(--text-main); margin: 0 0 14px;">Add New Laptop To Inventory</h3>
+        <div style="background: #fffbeb; border: 1.5px solid #fbbf24; border-radius: var(--radius-md); padding: 14px; margin-bottom: 20px;">
+          <label class="form-label" for="ai-raw-product-input" style="color: #92400e; margin-bottom: 6px; font-weight: 700;">✨ Tell AI Product Details (AI automatically fills SEO Title, Brand, Specs, Price &amp; Description below)</label>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch;">
+            <textarea id="ai-raw-product-input" class="form-control" rows="2" style="flex: 1; min-width: 240px; background: #fff; font-size: 0.88rem;" placeholder="e.g. Dell i3 10th gen 8gb ram 256gb ssd 15.6 inch rs 17500 fresh condition"></textarea>
+            <button type="button" id="btn-ai-autofill" class="btn" style="background: #f39200; color: #fff; font-weight: 700; border: none; padding: 10px 18px; white-space: nowrap;">✨ AI Auto-Fill Form</button>
           </div>
         </div>
         <form id="add-laptop-form">
@@ -348,16 +335,7 @@ function renderAdminDashboardShell() {
     () => ({ inventory: currentInventory, enquiries: currentEnquiries }),
     { onAutoStandardizeInventory: standardizeInventorySpecs }
   );
-  document.getElementById('btn-ai-autofill')?.addEventListener('click', () => aiAutoFillLaptopForm('all'));
-  document.getElementById('add-config-dropdown')?.addEventListener('change', (e) => {
-    const val = e.target.value;
-    if (!val) return;
-    if (val === 'ai-all') aiAutoFillLaptopForm('all');
-    else if (val === 'ai-desc') aiAutoFillLaptopForm('desc');
-    else if (val === 'ai-price') aiAutoFillLaptopForm('price');
-    else applyLaptopConfigPreset(val);
-    e.target.value = '';
-  });
+  document.getElementById('btn-ai-autofill')?.addEventListener('click', aiAutoFillLaptopForm);
   document.getElementById('ai-reply-close')?.addEventListener('click', () => {
     const box = document.getElementById('ai-reply-preview-box');
     if (box) box.style.display = 'none';
@@ -393,6 +371,8 @@ function switchAdminTab(tab) {
 function resetFormToAddMode() {
   editingProductId = null;
   document.getElementById('add-laptop-form')?.reset();
+  const rawAiInput = document.getElementById('ai-raw-product-input');
+  if (rawAiInput) rawAiInput.value = '';
   resetPhotoUploadUI();
   const h = document.getElementById('add-form-title');
   const s = document.getElementById('btn-submit-laptop');
@@ -632,78 +612,4 @@ async function standardizeInventorySpecs(silent = false) {
   } catch {
     return 0;
   }
-}
-
-const LAPTOP_CONFIG_PRESETS = {
-  'preset-i3-budget': {
-    brand: 'Dell',
-    processor: 'Intel Core i3-1005G1 (10th Gen)',
-    ram: '8 GB DDR4',
-    storage: '256 GB NVMe SSD',
-    display: '15.6" FHD Anti-Glare',
-    price: 17500,
-    mrp: 45000,
-    description: 'Clean Grade-A refurbished office & student laptop inspected at Campos Technologies, Panaji. Includes original charger and 3 months testing warranty.'
-  },
-  'preset-i5-pro': {
-    brand: 'HP',
-    processor: 'Intel Core i5-1145G7 (11th Gen)',
-    ram: '16 GB DDR4',
-    storage: '512 GB NVMe SSD',
-    display: '14.0" FHD IPS Anti-Glare',
-    price: 28500,
-    mrp: 72000,
-    description: 'Corporate-series ultrabook ideal for multitasking, coding, and business travel in Goa. Verified battery health with 3 months warranty at Alfran Plaza, Panaji.'
-  },
-  'preset-i5-12': {
-    brand: 'Dell',
-    processor: 'Intel Core i5-1235U (12th Gen)',
-    ram: '16 GB DDR4',
-    storage: '512 GB NVMe SSD',
-    display: '14.0" FHD IPS Anti-Glare',
-    price: 34500,
-    mrp: 82000,
-    description: 'Latest 12th Gen Intel business ultrabook in Grade A+ mint condition with backlit keyboard and USB-C fast charging. Available for Panaji store pickup & Goa delivery.'
-  },
-  'preset-tiny': {
-    brand: 'Dell',
-    processor: 'Intel Core i3-8100T / i5',
-    ram: '8 GB DDR4',
-    storage: '256 GB NVMe SSD',
-    display: 'Desktop Tiny Mini PC (HDMI / DP)',
-    price: 15500,
-    mrp: 38000,
-    description: 'Ultra-compact commercial Tiny Mini PC ideal for billing counters, offices, and home workstations in Goa. Low power consumption with original adapter & warranty.'
-  },
-  'preset-mac': {
-    brand: 'Apple',
-    processor: 'Apple Silicon M1 / M2',
-    ram: '8 GB Unified Memory',
-    storage: '256 GB NVMe SSD',
-    display: '13.3" Retina Display',
-    price: 48500,
-    mrp: 99900,
-    description: 'Genuine Apple MacBook Air with all-day battery life and pristine Retina display. Tested & certified at Campos Technologies, M.G. Road, Panaji.'
-  }
-};
-
-function applyLaptopConfigPreset(presetKey) {
-  const cfg = LAPTOP_CONFIG_PRESETS[presetKey];
-  if (!cfg) return;
-  const setVal = (id, val) => {
-    const el = document.getElementById(id);
-    if (el && val !== undefined) el.value = val;
-  };
-  if (!document.getElementById('add-title')?.value.trim()) {
-    setVal('add-title', `${cfg.brand} ${cfg.processor.split('(')[0].trim()}`);
-  }
-  setVal('add-brand', cfg.brand);
-  setVal('add-processor', cfg.processor);
-  setVal('add-ram', cfg.ram);
-  setVal('add-storage', cfg.storage);
-  setVal('add-display', cfg.display);
-  setVal('add-price', cfg.price);
-  setVal('add-mrp', cfg.mrp);
-  setVal('add-description', cfg.description);
-  showToast('⚙️ Quick configuration applied!');
 }
