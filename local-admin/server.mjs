@@ -196,13 +196,15 @@ function collectLocalSiteMetrics() {
     if (!fs.existsSync(fp)) return { path: entry.path, status: 404 };
     const html = fs.readFileSync(fp, 'utf8');
     const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').trim();
-    const metaDesc = (html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i)?.[1] || '').trim();
-    const canonical = (html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']*)["']/i)?.[1] || '').trim();
+    const metaDesc = (html.match(/<meta[^>]+name=(["'])description\1[^>]+content=(["'])(.*?)\2/i)?.[3] || '').trim();
+    const canonical = (html.match(/<link[^>]+rel=(["'])canonical\1[^>]+href=(["'])(.*?)\2/i)?.[3] || '').trim();
     const h1 = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim();
     const schemas = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map((m) => {
       try {
         const parsed = JSON.parse(m[1]);
-        return parsed['@type'] || (Array.isArray(parsed['@graph']) ? 'Graph' : 'Schema');
+        if (parsed['@type']) return Array.isArray(parsed['@type']) ? parsed['@type'].join('+') : parsed['@type'];
+        if (Array.isArray(parsed['@graph'])) return parsed['@graph'].map((g) => g['@type']).filter(Boolean).join('+');
+        return 'Schema';
       } catch {
         return 'InvalidJSONLD';
       }
