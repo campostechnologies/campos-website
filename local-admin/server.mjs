@@ -322,14 +322,34 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, saved);
     }
 
-    // 2. OpenRouter Server Proxy (reads OPENROUTER_API_KEY from .env.local)
+    // 2. OpenRouter Server Proxy (reads OPENROUTER_API_KEY from .env.local + smart JSON fallback)
     if (pathname === '/api/ai/chat' && req.method === 'POST') {
       const env = loadEnvLocal();
       const apiKey = env.OPENROUTER_API_KEY || '';
       if (!apiKey) return sendJson(res, 400, { error: 'OPENROUTER_API_KEY missing in local-admin/.env.local' });
 
       const body = await readRequestBody(req);
-      let model = (body.model || env.OPENROUTER_MODEL || 'openrouter/free').trim();
+      const requestedModel = (body.model || env.OPENROUTER_MODEL || 'openrouter/free').trim();
+      const expectJson = Boolean(body.expectJson);
+      // Use verified free fallback list in case primary returns empty/rate-limit/402
+      const queue = [
+        requestedModel,
+        'google/gemma-4-31b-it:free',
+        'google/gemma-4-26b-a4b-it:free',
+        'nvidia/nemotron-3-ultra-550b-a55b:free',
+        'openrouter/free'
+      ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
+      const extractValidJson = (rawText) => {
+        const cleaned = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        let candidate = fenced ? fenced[1].trim() : cleaned;
+        const fb = candidate.indexOf('{');
+        const lb = candidate.lastIndexOf('}');
+        if (fb !== -1 && lb > fb) candidate = candidate.slice(fb, lb + 1);
+        JSON.parse(candidate);
+        return cleaned;
+      };
 
       const callOr = async (useModel) => {
         const r = await fetchWithRetry('https://openrouter.ai/api/v1/chat/completions', {
@@ -343,6 +363,7 @@ const server = http.createServer(async (req, res) => {
           body: JSON.stringify({
             model: useModel,
             temperature: body.temperature ?? 0.35,
+            max_tokens: body.max_tokens || 1200,
             messages: body.messages || []
           }),
           signal: AbortSignal.timeout(45000)
@@ -351,18 +372,41 @@ const server = http.createServer(async (req, res) => {
         return { r, data };
       };
 
-      let { r, data } = await callOr(model);
-      if (!r.ok && r.status === 402 && model !== 'openrouter/free') {
-        model = 'openrouter/free';
-        writeEnvLocal({ OPENROUTER_MODEL: model });
-        ({ r, data } = await callOr(model));
-      }
+      let lastErr = 'OpenRouter returned empty response.';
+      for (const candidateModel of queue) {
+        try {
+          const { r, data } = await callOr(candidateModel);
+          if (!r.ok) {
+            lastErr = data?.error?.message || `OpenRouter HTTP ${r.status}`;
+            // On 402 credits issue, save openrouter/free as default and continue cascade
+            if (r.status === 402 && requestedModel === candidateModel) {
+              writeEnvLocal({ OPENROUTER_MODEL: 'openrouter/free' });
+            }
+            if (r.status === 401 || r.status === 403) {
+              return sendJson(res, r.status, { error: lastErr });
+            }
+            continue;
+          }
 
-      if (!r.ok) {
-        return sendJson(res, r.status, { error: data?.error?.message || `OpenRouter HTTP ${r.status}` });
+          let content = (data?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+          if (!content) {
+            lastErr = `Model ${candidateModel} returned empty content.`;
+            continue;
+          }
+          if (expectJson) {
+            try {
+              content = extractValidJson(content);
+            } catch {
+              lastErr = `Model ${candidateModel} returned incomplete JSON.`;
+              continue;
+            }
+          }
+          return sendJson(res, 200, { content, modelUsed: candidateModel });
+        } catch (err) {
+          lastErr = err.message;
+        }
       }
-      const content = data?.choices?.[0]?.message?.content?.trim() || '';
-      return sendJson(res, 200, { content, modelUsed: model });
+      return sendJson(res, 502, { error: lastErr });
     }
 
     // 3. Live Web & Local Research Endpoints (Zero CORS limits)

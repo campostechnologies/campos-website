@@ -64,7 +64,7 @@ Return JSON:
   "body": "Engaging 100-140 word Google Post with Goa Panaji keywords, value highlights & Call/Visit CTA"
 }`
     }
-  ]);
+  ], { expectJson: true });
 
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
   let candidate = fenced ? fenced[1].trim() : raw.trim();

@@ -115,8 +115,10 @@ function copyText(text, label = 'Copied!') {
 }
 
 function parseJsonFromModel(text) {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  let candidate = fenced ? fenced[1].trim() : text.trim();
+  const clean = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (!clean) throw new Error('AI returned an empty response. Please try again.');
+  const fenced = clean.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  let candidate = fenced ? fenced[1].trim() : clean;
   const firstBrace = candidate.indexOf('{');
   const lastBrace = candidate.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -141,6 +143,7 @@ export async function callOpenRouter(messages, options = {}) {
     body: JSON.stringify({
       model: options.model || serverConfig.openRouterModel || 'openrouter/free',
       temperature: options.temperature ?? 0.35,
+      expectJson: Boolean(options.expectJson),
       messages
     })
   });
@@ -182,7 +185,7 @@ Return ONLY valid JSON:
   const raw = await callOpenRouter([
     { role: 'system', content: 'Respond strictly with valid JSON only.' },
     { role: 'user', content: prompt }
-  ]);
+  ], { expectJson: true });
   const parsed = parseJsonFromModel(raw);
   parsed._sources = [
     ...((research.seoSearch?.results || []).slice(0, 4).map((r) => ({ title: r.title, url: r.url }))),
@@ -218,7 +221,7 @@ Return ONLY valid JSON:
   const raw = await callOpenRouter([
     { role: 'system', content: 'Respond strictly with valid JSON only.' },
     { role: 'user', content: prompt }
-  ]);
+  ], { expectJson: true });
   const parsed = parseJsonFromModel(raw);
   parsed._sources = (research.gmbSearch?.results || []).slice(0, 4).map((r) => ({ title: r.title, url: r.url }));
   return parsed;
@@ -246,7 +249,7 @@ Return ONLY valid JSON:
   const raw = await callOpenRouter([
     { role: 'system', content: 'Respond strictly with valid JSON only.' },
     { role: 'user', content: prompt }
-  ]);
+  ], { expectJson: true });
   const parsed = parseJsonFromModel(raw);
   parsed._sources = [
     ...((research.marketPriceSearch?.results || []).slice(0, 4).map((r) => ({ title: r.title, url: r.url }))),
@@ -275,7 +278,7 @@ Return ONLY valid JSON:
   const raw = await callOpenRouter([
     { role: 'system', content: 'Respond strictly with valid JSON only.' },
     { role: 'user', content: prompt }
-  ]);
+  ], { expectJson: true });
   const parsed = parseJsonFromModel(raw);
   parsed._sources = (research.repairSearch?.results || []).slice(0, 4).map((r) => ({ title: r.title, url: r.url }));
   return parsed;
@@ -371,9 +374,10 @@ export async function aiAutoFillLaptopForm() {
 
   try {
     const brand = brandEl?.value || 'Laptop';
+    const cleanSearchName = title.replace(/[₹|,]+/g, ' ').replace(/\s+/g, ' ').trim();
     const [webSearch, wikiSpecs] = await Promise.all([
-      searchLiveWeb(`${brand} ${title} specifications refurbished price india`, 4),
-      fetchWikiHardwareContext([title, brand])
+      searchLiveWeb(`${brand} ${cleanSearchName} specifications refurbished price india`, 4),
+      fetchWikiHardwareContext([cleanSearchName, brand])
     ]);
 
     const raw = await callOpenRouter([
@@ -386,7 +390,7 @@ WIKIPEDIA SPECS: ${JSON.stringify(wikiSpecs, null, 2)}
 
 Return JSON with keys: "processor", "ram", "storage", "display", "price" (integer INR), "mrp" (integer INR), "description" (2-sentence persuasive listing mentioning Grade-A condition, warranty & Panaji store pickup).`
       }
-    ]);
+    ], { expectJson: true });
 
     const parsed = parseJsonFromModel(raw);
     const setIf = (id, val) => {
