@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import dns from 'node:dns';
 import { fileURLToPath } from 'node:url';
+import { runFullSiteAudit } from './auditor.mjs';
 
 dns.setDefaultResultOrder('ipv4first');
 
@@ -92,13 +93,54 @@ function saveTokens(tokens) {
   fs.writeFileSync(TOKENS_PATH, JSON.stringify(tokens, null, 2), 'utf8');
 }
 
+const DEFAULT_SKILLS = [
+  {
+    id: 'skill-seo',
+    title: 'Technical SEO & Schema Discipline',
+    rule: 'Always check titles (55-65 chars), meta descriptions (140-160 chars), single H1, canonical URLs, valid JSON-LD (ComputerStore/ComputerRepair/Product/FAQPage), and zero broken local assets.',
+    enabled: true
+  },
+  {
+    id: 'skill-geo',
+    title: 'GEO-AEO (ChatGPT, Perplexity & Google AI)',
+    rule: 'Optimize content for AI citations using clear entity facts, structured specs, Alfran Plaza Panaji landmarks, Q&A clarity, and verifiable pricing/warranty statements.',
+    enabled: true
+  },
+  {
+    id: 'skill-warranty',
+    title: 'Campos Warranty & Store Policy',
+    rule: 'Standard warranty is 6 Months Replacement Warranty / 1 Month Testing Warranty unless specified. Address: F-43, 1st Floor, Alfran Plaza, M.G. Road, opp. Don Bosco High School, Panaji, Goa 403001. Phones: +91 91455 11772 / +91 86249 70855.',
+    enabled: true
+  },
+  {
+    id: 'skill-goa',
+    title: 'Goa Local Services & Sales Voice',
+    rule: 'Warm, trustworthy Goa computer expert tone. Core services: Grade A+ Refurbished Laptops & Tiny PCs, Chip-Level Motherboard Repair, Screen/Battery/Keyboard fixes, CCTV/Networking & Corporate/Student Laptop Rentals.',
+    enabled: true
+  }
+];
+
 function loadStore() {
   try {
-    if (!fs.existsSync(STORE_PATH)) return { autopilot: true, lastRunTs: 0, lastReport: null, enquiryDrafts: {} };
-    return { autopilot: true, lastRunTs: 0, lastReport: null, enquiryDrafts: {}, ...JSON.parse(fs.readFileSync(STORE_PATH, 'utf8')) };
+    const base = { autopilot: true, lastRunTs: 0, lastReport: null, lastAudit: null, enquiryDrafts: {}, learnedSkills: [...DEFAULT_SKILLS] };
+    if (!fs.existsSync(STORE_PATH)) return base;
+    const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
+    return {
+      ...base,
+      ...parsed,
+      learnedSkills: Array.isArray(parsed.learnedSkills) && parsed.learnedSkills.length ? parsed.learnedSkills : [...DEFAULT_SKILLS]
+    };
   } catch {
-    return { autopilot: true, lastRunTs: 0, lastReport: null, enquiryDrafts: {} };
+    return { autopilot: true, lastRunTs: 0, lastReport: null, lastAudit: null, enquiryDrafts: {}, learnedSkills: [...DEFAULT_SKILLS] };
   }
+}
+
+function buildTrainedSystemContext() {
+  const store = loadStore();
+  const active = (store.learnedSkills || []).filter((s) => s.enabled !== false);
+  if (!active.length) return '';
+  return `TRAINED BUSINESS SKILLS & RULES YOU MUST FOLLOW:\n` +
+    active.map((s, idx) => `${idx + 1}. [${s.title}]: ${s.rule}`).join('\n');
 }
 
 function saveStore(partial) {
@@ -324,6 +366,40 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, saved);
     }
 
+    // 1c. Full SEO, GEO-AEO, Schema & Asset Auditor
+    if (pathname === '/api/audit/full' && req.method === 'GET') {
+      const report = runFullSiteAudit(PUBLIC_DIR);
+      saveStore({ lastAudit: report });
+      return sendJson(res, 200, report);
+    }
+
+    // 1d. Teach AI Skills & Knowledge Trainer
+    if (pathname === '/api/skills' && req.method === 'GET') {
+      return sendJson(res, 200, { skills: loadStore().learnedSkills || [] });
+    }
+
+    if (pathname === '/api/skills' && req.method === 'POST') {
+      const body = await readRequestBody(req);
+      const store = loadStore();
+      let skills = [...(store.learnedSkills || [])];
+
+      if (body.action === 'add' && body.title && body.rule) {
+        skills.unshift({
+          id: `skill-${Date.now()}`,
+          title: String(body.title).trim(),
+          rule: String(body.rule).trim(),
+          enabled: true
+        });
+      } else if (body.action === 'toggle' && body.id) {
+        skills = skills.map((s) => (s.id === body.id ? { ...s, enabled: !s.enabled } : s));
+      } else if (body.action === 'delete' && body.id) {
+        skills = skills.filter((s) => s.id !== body.id);
+      }
+
+      const saved = saveStore({ learnedSkills: skills });
+      return sendJson(res, 200, { skills: saved.learnedSkills });
+    }
+
     // 2. OpenRouter Server Proxy (reads OPENROUTER_API_KEY from .env.local + smart JSON fallback)
     if (pathname === '/api/ai/chat' && req.method === 'POST') {
       const env = loadEnvLocal();
@@ -333,6 +409,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readRequestBody(req);
       const requestedModel = (body.model || env.OPENROUTER_MODEL || 'openrouter/free').trim();
       const expectJson = Boolean(body.expectJson);
+      const trainedContext = buildTrainedSystemContext();
+      const inputMessages = Array.isArray(body.messages) ? body.messages : [];
+      const finalMessages = trainedContext
+        ? [{ role: 'system', content: trainedContext }, ...inputMessages]
+        : inputMessages;
       // Use verified free fallback list in case primary returns empty/rate-limit/402
       const queue = [
         requestedModel,
@@ -366,7 +447,7 @@ const server = http.createServer(async (req, res) => {
             model: useModel,
             temperature: body.temperature ?? 0.35,
             max_tokens: body.max_tokens || 1200,
-            messages: body.messages || []
+            messages: finalMessages
           }),
           signal: AbortSignal.timeout(45000)
         });

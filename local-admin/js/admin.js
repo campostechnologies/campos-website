@@ -22,6 +22,11 @@ import {
 } from './ai-team.js';
 
 import {
+  getAuditorTrainerSectionHtml,
+  setupAuditorTrainerPanel
+} from './auditor-ui.js';
+
+import {
   collection,
   onSnapshot,
   addDoc,
@@ -234,6 +239,7 @@ function renderAdminDashboardShell() {
       <button class="tab-btn" id="tab-btn-add">➕ Add New Laptop</button>
       <button class="tab-btn" id="tab-btn-enquiries">📩 Customer Enquiries &amp; Bookings</button>
       <button class="tab-btn" id="tab-btn-ai-team">🤖 Autonomous AI &amp; Google Business</button>
+      <button class="tab-btn" id="tab-btn-auditor">🔍 Pro Auditor &amp; 🎓 Train AI</button>
     </div>
 
     <div id="section-inventory">
@@ -328,6 +334,7 @@ function renderAdminDashboardShell() {
     </div>
 
     ${getAiTeamSectionHtml()}
+    ${getAuditorTrainerSectionHtml()}
   `;
 
   setupTabs();
@@ -335,6 +342,7 @@ function renderAdminDashboardShell() {
     () => ({ inventory: currentInventory, enquiries: currentEnquiries }),
     { onAutoStandardizeInventory: standardizeInventorySpecs }
   );
+  setupAuditorTrainerPanel(() => ({ inventory: currentInventory, enquiries: currentEnquiries }));
   document.getElementById('btn-ai-autofill')?.addEventListener('click', aiAutoFillLaptopForm);
   document.getElementById('ai-reply-close')?.addEventListener('click', () => {
     const box = document.getElementById('ai-reply-preview-box');
@@ -354,7 +362,8 @@ function switchAdminTab(tab) {
     products: ['tab-btn-products', 'section-inventory'],
     add: ['tab-btn-add', 'section-add-laptop'],
     enquiries: ['tab-btn-enquiries', 'section-enquiries'],
-    'ai-team': ['tab-btn-ai-team', 'section-ai-team']
+    'ai-team': ['tab-btn-ai-team', 'section-ai-team'],
+    auditor: ['tab-btn-auditor', 'section-auditor-trainer']
   };
   Object.values(map).forEach(([btnId, secId]) => {
     document.getElementById(btnId)?.classList.remove('active');
@@ -389,6 +398,7 @@ function setupTabs() {
   document.getElementById('tab-btn-add')?.addEventListener('click', () => { resetFormToAddMode(); switchAdminTab('add'); });
   document.getElementById('tab-btn-enquiries')?.addEventListener('click', () => { resetFormToAddMode(); switchAdminTab('enquiries'); });
   document.getElementById('tab-btn-ai-team')?.addEventListener('click', () => { resetFormToAddMode(); switchAdminTab('ai-team'); });
+  document.getElementById('tab-btn-auditor')?.addEventListener('click', () => { resetFormToAddMode(); switchAdminTab('auditor'); });
 }
 
 function startRealTimeListeners() {
