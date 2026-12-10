@@ -13,7 +13,11 @@ const GSC_PRIORITY_QUERIES = [
   'second hand laptop goa',
   'refurbished laptop in goa',
   'laptop rental',
-  'chip level motherboard repair'
+  'chip level motherboard repair',
+  'cctv camera repair goa',
+  'cctv installation goa',
+  'printer repair goa',
+  'hp printer repair goa'
 ];
 
 function stripTags(html) {

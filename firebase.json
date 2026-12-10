@@ -43,6 +43,14 @@
       {
         "source": "/laptop-rental-goa",
         "destination": "/laptop-rental-goa.html"
+      },
+      {
+        "source": "/cctv-camera-repair-installation-goa",
+        "destination": "/cctv-camera-repair-installation-goa.html"
+      },
+      {
+        "source": "/printer-repair-service-goa",
+        "destination": "/printer-repair-service-goa.html"
       }
     ],
     "headers": [
