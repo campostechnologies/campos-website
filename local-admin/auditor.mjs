@@ -35,7 +35,7 @@ function getFileSizeKB(publicDir, assetUrl) {
 
 export function runFullSiteAudit(publicDir) {
   const htmlFiles = fs.readdirSync(publicDir)
-    .filter((f) => f.endsWith('.html'))
+    .filter((f) => f.endsWith('.html') && f !== '404.html')
     .sort((a, b) => (a === 'index.html' ? -1 : b === 'index.html' ? 1 : a.localeCompare(b)));
 
   // Sitemap & Robots checks

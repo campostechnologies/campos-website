@@ -298,15 +298,19 @@ export async function setupAuditorTrainerPanel(getStateFn) {
         content.innerText = '⏳ Generating AI priority action plan from live audit data...';
       }
       const plan = await callOpenRouter([
-        { role: 'system', content: 'You are a Senior Technical SEO, Schema & GEO Auditor. Give crisp numbered action items with exact fixes.' },
+        {
+          role: 'system',
+          content: 'You are a Senior Technical SEO, Schema & GEO Auditor strictly for "Campos Technologies" (NOTE: NEVER spell it "Campus"). Only recommend missing fixes — do NOT ask to add schemas that already exist in EXISTING_PAGES_DATA.'
+        },
         {
           role: 'user',
-          content: `Analyze this live audit of campostechnologies.com:
+          content: `Analyze this exact live audit of campostechnologies.com (Brand: Campos Technologies, Panaji Goa):
 SCORES: ${JSON.stringify(currentAudit.scores)}
 ISSUES: ${JSON.stringify(currentAudit.issues)}
+EXISTING_PAGES_DATA: ${JSON.stringify(currentAudit.pages.map((p) => ({ path: p.path, titleLen: p.titleLen, metaDescLen: p.metaDescLen, schemas: p.schemas, hasNap: p.hasNap })))}
 GSC KEYWORD GAPS: ${JSON.stringify(currentAudit.keywordCoverage)}
 
-List Top 5 high-impact fixes (exact pages & meta/schema/GEO improvements) prioritized by conversion & Google/AI ranking impact.`
+List Top 5 real remaining fixes prioritized by Google/AI ranking impact.`
         }
       ]);
       if (content) content.innerText = plan;
