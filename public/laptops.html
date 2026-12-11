@@ -245,6 +245,9 @@
         <button class="tab-btn" data-filter="Dell">Dell Laptops</button>
         <button class="tab-btn" data-filter="HP">HP Laptops</button>
         <button class="tab-btn" data-filter="Lenovo">Lenovo ThinkPads</button>
+        <button class="tab-btn" data-filter="Tiny PCs">Tiny PCs</button>
+        <button class="tab-btn" data-filter="Printers">Printers</button>
+        <button class="tab-btn" data-filter="CCTV">CCTV</button>
         <button class="tab-btn" data-filter="available">In Stock Only</button>
       </div>
     </div>
@@ -350,50 +353,7 @@
     <span>💬</span>
   </a>
 
-  <!-- Real-Time Sync Script -->
-  <script type="module">
-    import { listenToLaptops, renderProducts } from './js/app.js';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      let allLaptops = [];
-      let currentFilter = 'all';
-
-      const searchInput = document.getElementById('laptop-search-input');
-      const filterBtns = document.querySelectorAll('.tab-btn');
-
-      function filterAndRender() {
-        const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-        const filtered = allLaptops.filter(laptop => {
-          const matchesQuery = !query || 
-                               laptop.title.toLowerCase().includes(query) ||
-                               laptop.brand.toLowerCase().includes(query) ||
-                               laptop.processor.toLowerCase().includes(query);
-          if (currentFilter === 'all') return matchesQuery;
-          if (currentFilter === 'available') return matchesQuery && laptop.status === 'available';
-          return matchesQuery && laptop.brand.toLowerCase() === currentFilter.toLowerCase();
-        });
-        renderProducts(filtered, 'featured-products-grid', 'all');
-      }
-
-      // Real-Time Listener: Automatically updates when admin changes price/stock!
-      listenToLaptops((liveList) => {
-        allLaptops = liveList;
-        filterAndRender();
-      });
-
-      if (searchInput) {
-        searchInput.addEventListener('input', filterAndRender);
-      }
-
-      filterBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          filterBtns.forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          currentFilter = btn.getAttribute('data-filter') || 'all';
-          filterAndRender();
-        });
-      });
-    });
-  </script>
+  <!-- Real-Time Sync Script (Single Safe Controller via app.js) -->
+  <script type="module" src="js/app.js?v=20261211"></script>
 </body>
 </html>

@@ -37,6 +37,8 @@ export const DEFAULT_LAPTOPS = [
     id: "dell-latitude-5430",
     title: "Dell Latitude 5430",
     brand: "Dell",
+    category: "Laptops",
+    stockQty: 1,
     processor: "Intel Core i5-1235U (12th Gen)",
     ram: "16 GB DDR4",
     storage: "512 GB NVMe SSD",
@@ -53,6 +55,8 @@ export const DEFAULT_LAPTOPS = [
     id: "hp-elitebook-840-g8",
     title: "HP EliteBook 840 G8",
     brand: "HP",
+    category: "Laptops",
+    stockQty: 1,
     processor: "Intel Core i5-1145G7 (11th Gen vPro)",
     ram: "16 GB DDR4",
     storage: "256 GB NVMe SSD",
@@ -69,6 +73,8 @@ export const DEFAULT_LAPTOPS = [
     id: "lenovo-thinkpad-t480",
     title: "Lenovo ThinkPad T480",
     brand: "Lenovo",
+    category: "Laptops",
+    stockQty: 1,
     processor: "Intel Core i5-8250U Quad Core",
     ram: "16 GB DDR4",
     storage: "512 GB SSD",
@@ -85,6 +91,8 @@ export const DEFAULT_LAPTOPS = [
     id: "dell-latitude-7490",
     title: "Dell Latitude 7490",
     brand: "Dell",
+    category: "Laptops",
+    stockQty: 0,
     processor: "Intel Core i7-8650U (8th Gen)",
     ram: "16 GB DDR4",
     storage: "512 GB SSD",
@@ -101,6 +109,8 @@ export const DEFAULT_LAPTOPS = [
     id: "lenovo-thinkpad-x1-carbon",
     title: "Lenovo ThinkPad X1 Carbon (Gen 7)",
     brand: "Lenovo",
+    category: "Laptops",
+    stockQty: 1,
     processor: "Intel Core i7-8565U",
     ram: "16 GB RAM",
     storage: "512 GB NVMe SSD",
@@ -117,6 +127,8 @@ export const DEFAULT_LAPTOPS = [
     id: "hp-probook-440-g7",
     title: "HP ProBook 440 G7",
     brand: "HP",
+    category: "Laptops",
+    stockQty: 1,
     processor: "Intel Core i5-10210U (10th Gen)",
     ram: "8 GB DDR4 (Upgradable to 32GB)",
     storage: "256 GB NVMe SSD + 1TB HDD",
@@ -172,6 +184,26 @@ export function createWhatsAppRepairLink(laptopModel, problem) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
 }
 
+// Safe HTML Escaping for Dynamic Firestore Data
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Helper: Collect Valid Photos (Supports Firebase Storage HTTPS URLs & Legacy Base64 Data URIs)
+function getProductPhotos(item) {
+  const fromArray = Array.isArray(item?.images)
+    ? item.images.filter(src => typeof src === 'string' && src.trim().length > 0).map(s => s.trim())
+    : [];
+  if (fromArray.length > 0) return fromArray;
+  if (typeof item?.image === 'string' && item.image.trim().length > 0) return [item.image.trim()];
+  return [];
+}
+
 // Render Products Grid & Multi-Photo Gallery Support
 let renderedCatalog = [];
 
@@ -183,22 +215,23 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
   const q = (searchTerm || '').trim().toLowerCase();
 
   const filtered = laptops.filter(laptop => {
+    const f = (activeFilter || 'all').toLowerCase();
     const matchesTab =
-      activeFilter === 'all' ? true :
-      activeFilter === 'available' ? laptop.status === 'available' :
-      (laptop.brand || '').toLowerCase() === activeFilter.toLowerCase();
+      f === 'all' ? true :
+      f === 'available' ? laptop.status === 'available' :
+      (laptop.brand || '').toLowerCase() === f || (laptop.category || '').toLowerCase() === f;
 
     if (!matchesTab) return false;
     if (!q) return true;
 
-    const hay = `${laptop.title || ''} ${laptop.brand || ''} ${laptop.processor || ''} ${laptop.ram || ''} ${laptop.storage || ''} ${laptop.description || ''}`.toLowerCase();
+    const hay = `${laptop.title || ''} ${laptop.brand || ''} ${laptop.category || ''} ${laptop.processor || ''} ${laptop.ram || ''} ${laptop.storage || ''} ${laptop.condition || ''} ${laptop.warranty || ''} ${laptop.description || ''}`.toLowerCase();
     return hay.includes(q);
   });
 
   if (filtered.length === 0) {
     container.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
-        <h3>No laptops found for this filter</h3>
+        <h3>No products found for this filter</h3>
         <p>Please contact us directly on WhatsApp to check latest offline stock.</p>
       </div>
     `;
@@ -207,46 +240,53 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
 
   container.innerHTML = filtered.map(laptop => {
     const isAvailable = laptop.status === 'available';
-    const waLink = createWhatsAppLink(laptop.title, laptop.price);
-    const photos = Array.isArray(laptop.images) && laptop.images.length > 0 ? laptop.images : (laptop.image ? [laptop.image] : []);
+    const waLink = createWhatsAppLink(laptop.title || 'Product', Number(laptop.price) || 0);
+    const photos = getProductPhotos(laptop);
     const coverImg = photos[0] || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80';
     const priceNum = Number(laptop.price) || 0;
     const mrpNum = Number(laptop.mrp) || 0;
     const discountPct = (mrpNum > priceNum && priceNum > 0) ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
     const displayLabel = (laptop.display && laptop.display.trim() !== '.') ? laptop.display.split(' ')[0] : '-';
+    const safeId = escapeHtml(laptop.id);
+    const safeTitle = escapeHtml(laptop.title || 'Hardware');
+    const safeBrand = escapeHtml(laptop.brand || laptop.category || 'Campos');
+    const stockNum = Number(laptop.stockQty);
+    const stockText = isAvailable
+      ? (Number.isFinite(stockNum) && stockNum > 1 ? `Available (${stockNum})` : 'Available')
+      : 'Sold Out';
 
     return `
-      <div class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${laptop.id}">
-        <div class="product-image-box" onclick="window.openProductGallery('${laptop.id}')">
-          <span class="brand-badge">${laptop.brand}</span>
+      <div class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${safeId}">
+        <div class="product-image-box" onclick="window.openProductGallery('${safeId}')">
+          <span class="brand-badge">${safeBrand}</span>
           <span class="stock-badge ${isAvailable ? 'badge-available' : 'badge-sold'}">
-            ${isAvailable ? 'Available' : 'Sold Out'}
+            ${stockText}
           </span>
-          <img src="${coverImg}" alt="${laptop.title} - Campos Technologies" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'">
+          <img src="${escapeHtml(coverImg)}" alt="${safeTitle} - Campos Technologies" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'">
           <span class="photo-count-badge">
             ${photos.length > 1 ? `📷 ${photos.length} Photos` : '🔍 View Photo'}
           </span>
         </div>
         <div class="product-body">
-          <h3 class="product-title" style="cursor:pointer;" onclick="window.openProductGallery('${laptop.id}')">${laptop.title}</h3>
-          <span class="product-condition">${laptop.condition || ''} ${laptop.warranty ? '• ' + laptop.warranty : ''}</span>
+          <h3 class="product-title" style="cursor:pointer;" onclick="window.openProductGallery('${safeId}')">${safeTitle}</h3>
+          <span class="product-condition">${escapeHtml(laptop.condition || '')} ${laptop.warranty ? '• ' + escapeHtml(laptop.warranty) : ''}</span>
           
           <div class="product-specs">
-            <div class="spec-item" title="Processor">
+            <div class="spec-item" title="Processor / Type">
               <span class="spec-icon">⚡</span>
-              <span>${(laptop.processor || '').split('(')[0] || '-'}</span>
+              <span>${escapeHtml((laptop.processor || '').split('(')[0] || laptop.category || '-')}</span>
             </div>
-            <div class="spec-item" title="RAM">
+            <div class="spec-item" title="RAM / Memory">
               <span class="spec-icon">💾</span>
-              <span>${laptop.ram || '-'}</span>
+              <span>${escapeHtml(laptop.ram || '-')}</span>
             </div>
             <div class="spec-item" title="Storage">
               <span class="spec-icon">💽</span>
-              <span>${laptop.storage || '-'}</span>
+              <span>${escapeHtml(laptop.storage || '-')}</span>
             </div>
-            <div class="spec-item" title="Screen">
+            <div class="spec-item" title="Screen / Spec">
               <span class="spec-icon">🖥️</span>
-              <span>${displayLabel}</span>
+              <span>${escapeHtml(displayLabel)}</span>
             </div>
           </div>
 
@@ -256,7 +296,7 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
               ${discountPct > 0 ? `<span class="price-sub"><s>${formatINR(mrpNum)}</s> (${discountPct}% Off)</span>` : ''}
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-              <button type="button" onclick="window.openProductGallery('${laptop.id}')" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
+              <button type="button" onclick="window.openProductGallery('${safeId}')" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
                 👁️ View Details
               </button>
               ${isAvailable ? `
@@ -354,7 +394,7 @@ window.openProductGallery = function(productId) {
   if (!item) return;
 
   const overlay = ensureGalleryModal();
-  const photos = Array.isArray(item.images) && item.images.length > 0 ? item.images : (item.image ? [item.image] : []);
+  const photos = getProductPhotos(item);
   galleryState = { images: photos, idx: 0 };
 
   document.getElementById('gallery-title').innerText = item.title || '';
@@ -385,7 +425,7 @@ window.openProductGallery = function(productId) {
     thumbsEl.style.display = 'flex';
     thumbsEl.innerHTML = photos.map((src, i) => `
       <div class="gallery-thumb-item ${i === 0 ? 'active' : ''}" data-idx="${i}">
-        <img src="${src}" alt="Thumb ${i + 1}">
+        <img src="${escapeHtml(src)}" alt="Thumb ${i + 1}">
       </div>
     `).join('');
 
@@ -401,7 +441,7 @@ window.openProductGallery = function(productId) {
   overlay.classList.add('active');
 };
 
-// REAL-TIME LISTENER: Listen to Products in Live Sync
+// REAL-TIME LISTENER: Listen to Products in Live Sync (No orderBy so docs missing createdAt never get dropped)
 export function listenToLaptops(callback) {
   try {
     const colRef = collection(db, "products");
@@ -411,6 +451,7 @@ export function listenToLaptops(callback) {
         snapshot.forEach(doc => {
           liveList.push({ id: doc.id, ...doc.data() });
         });
+        liveList.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         callback(liveList);
       } else {
         callback(DEFAULT_LAPTOPS);
@@ -425,14 +466,19 @@ export function listenToLaptops(callback) {
   }
 }
 
-// Submit Customer Enquiry to Firestore
+// Submit Customer Enquiry to Firestore (Exact Android Enquiry Schema Contract)
 export async function submitEnquiry(data) {
   try {
-    const docRef = await addDoc(collection(db, "enquiries"), {
-      ...data,
+    const payload = {
+      type: String(data?.type || 'Repair Booking').trim(),
+      customerName: String(data?.customerName || '').trim(),
+      phone: String(data?.phone || '').trim(),
+      laptopModel: String(data?.laptopModel || '').trim(),
+      problemDescription: String(data?.problemDescription || '').trim(),
       createdAt: serverTimestamp(),
       status: "New"
-    });
+    };
+    const docRef = await addDoc(collection(db, "enquiries"), payload);
     return { success: true, id: docRef.id };
   } catch (err) {
     console.error("Firestore submission error:", err);
@@ -459,36 +505,38 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Current active filter & search
-  let currentFilter = 'all';
-  let currentSearch = '';
-  let cachedLaptops = DEFAULT_LAPTOPS;
+  // Skip public catalog/form bindings when app.js is imported by Local Admin
+  if (document.getElementById('admin-main-panel')) return;
 
-  // Real-Time Listener Initialization
-  listenToLaptops((liveLaptops) => {
-    cachedLaptops = liveLaptops;
-    renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
-  });
+  const productGrid = document.getElementById('featured-products-grid');
+  if (productGrid) {
+    let currentFilter = 'all';
+    let currentSearch = '';
+    let cachedLaptops = DEFAULT_LAPTOPS;
 
-  // Search Input Handler (on laptops.html)
-  const searchInput = document.getElementById('laptop-search-input');
-  if (searchInput) {
-    searchInput.addEventListener('input', (e) => {
-      currentSearch = e.target.value;
+    listenToLaptops((liveLaptops) => {
+      cachedLaptops = liveLaptops;
       renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+    });
+
+    const searchInput = document.getElementById('laptop-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        currentSearch = e.target.value;
+        renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+      });
+    }
+
+    const filterBtns = document.querySelectorAll('.tab-btn');
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.getAttribute('data-filter') || 'all';
+        renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+      });
     });
   }
-
-  // Filter Buttons
-  const filterBtns = document.querySelectorAll('.tab-btn');
-  filterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      filterBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentFilter = btn.getAttribute('data-filter') || 'all';
-      renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
-    });
-  });
 
   // Repair Booking Form Handler
   const repairForm = document.getElementById('repair-booking-form');
@@ -496,8 +544,11 @@ document.addEventListener('DOMContentLoaded', () => {
     repairForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submitBtn = repairForm.querySelector('button[type="submit"]');
-      submitBtn.disabled = true;
-      submitBtn.innerText = "Submitting...";
+      const origBtnText = submitBtn ? submitBtn.innerText : 'Submit';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = "Submitting...";
+      }
 
       const model = document.getElementById('repair-model')?.value || 'Not specified';
       const problem = document.getElementById('repair-problem')?.value || 'No details';
@@ -512,10 +563,20 @@ document.addEventListener('DOMContentLoaded', () => {
         problemDescription: problem
       });
 
-      submitBtn.disabled = false;
-      submitBtn.innerText = "Book Repair Service";
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = origBtnText;
+      }
 
-      showToast("Repair enquiry submitted successfully! We will contact you shortly.");
+      if (!res.success) {
+        showToast("Could not save online (" + (res.error || 'network error') + "). Opening WhatsApp...", "info");
+        if (confirm("Online submission failed (" + (res.error || 'connection issue') + "). Open WhatsApp to send this directly to our team?")) {
+          window.open(createWhatsAppRepairLink(model, problem), '_blank');
+        }
+        return;
+      }
+
+      showToast("Enquiry submitted successfully! We will contact you shortly.");
       repairForm.reset();
 
       if (confirm("Would you like to open WhatsApp now to speak with our technician directly?")) {

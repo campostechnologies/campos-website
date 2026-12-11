@@ -7,4 +7,5 @@ local-admin/.env.local
 local-admin/tokens.json
 local-admin/store.json
 local-admin/*.secret.json
+local-admin/firebase-service-account.json
 client_secret_*.json

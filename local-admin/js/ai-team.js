@@ -339,9 +339,12 @@ export async function aiDraftEnquiryReply(enquiry, inventory) {
     if (modal && textarea && waLink) {
       modal.style.display = 'block';
       textarea.value = draft;
-      const cleanPhone = (enquiry.phone || '').replace(/[^0-9]/g, '');
+      const rawDigits = String(enquiry.phone || '').replace(/\D/g, '');
+      const waDigits = rawDigits.length === 10 ? `91${rawDigits}`
+        : (rawDigits.length === 11 && rawDigits.startsWith('0')) ? `91${rawDigits.slice(1)}`
+        : rawDigits;
       const updateWaHref = () => {
-        waLink.href = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(textarea.value)}`;
+        waLink.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(textarea.value)}`;
       };
       updateWaHref();
       textarea.oninput = updateWaHref;
@@ -393,14 +396,16 @@ LIVE WEB & WIKI REFERENCE:
 ${JSON.stringify({ web: webSearch.results || [], wiki: wikiSpecs }, null, 2)}
 
 Extract and enhance every field cleanly. Return JSON with exact keys:
-- "title": Clean short SEO-optimized Laptop Title ONLY (max 55 chars, format "<Brand> <Model/Series> <CPU> Laptop", e.g. "Dell Core i3 10th Gen Refurbished Laptop" — NEVER put RAM, SSD, GB, price, or numbers like 20500 in title!)
+- "title": Clean short SEO-optimized Product Title ONLY (max 55 chars, e.g. "Dell Core i3 10th Gen Refurbished Laptop" — NEVER put RAM, SSD, GB, or price in title!)
+- "category": Exact one of ["Laptops", "Tiny PCs", "Desktops", "Printers", "CCTV", "Accessories"]
 - "brand": Exact one of ["Dell", "HP", "Lenovo", "Apple", "Asus", "Acer", "Other"]
-- "processor": Clean CPU name (e.g. "Intel Core i3-1005G1 (10th Gen)")
+- "processor": Clean CPU name (e.g. "Intel Core i3-1005G1 (10th Gen)") or key spec
 - "ram": Clean standardized RAM (e.g. "8 GB DDR4")
 - "storage": Clean standardized Storage (e.g. "256 GB NVMe SSD")
 - "display": Display spec (e.g. "15.6\\" FHD Anti-Glare")
 - "price": Integer INR selling price (MUST use the exact price mentioned in raw details if given, otherwise realistic Goa refurbished price)
 - "mrp": Integer original MRP (typically 2x-2.5x selling price)
+- "stockQty": Integer stock count (default 1 unless specified)
 - "condition": Clean grade (e.g. "Grade A+ Refurbished")
 - "warranty": Always "6 Months Replacement Warranty / 1 Month Testing Warranty" unless raw details specify a different warranty
 - "description": Persuasive 2-3 sentence Goa/Panaji SEO product description highlighting performance, condition, tested battery/charger & availability at Alfran Plaza, Panaji.`
@@ -424,7 +429,20 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
       return 'Other';
     };
 
+    const detectCategory = (aiCat, sourceText) => {
+      const valid = ['Laptops', 'Tiny PCs', 'Desktops', 'Printers', 'CCTV', 'Accessories'];
+      if (valid.includes(aiCat)) return aiCat;
+      const t = `${aiCat || ''} ${sourceText || ''}`.toLowerCase();
+      if (/\b(tiny|micro|mini pc|optiplex|thinkcentre)\b/.test(t)) return 'Tiny PCs';
+      if (/\b(printer|laserjet|ecotank|thermal|barcode|epson|canon|brother)\b/.test(t)) return 'Printers';
+      if (/\b(cctv|dvr|nvr|camera|hikvision|dahua|cp plus)\b/.test(t)) return 'CCTV';
+      if (/\b(desktop|tower|workstation|all-in-one)\b/.test(t)) return 'Desktops';
+      if (/\b(charger|battery|keyboard|mouse|ssd|ram|adapter|bag)\b/.test(t)) return 'Accessories';
+      return 'Laptops';
+    };
+
     setIf('add-title', parsed.title);
+    setIf('add-category', detectCategory(parsed.category, rawInput));
     setIf('add-brand', detectBrand(parsed.brand, rawInput));
     setIf('add-processor', parsed.processor);
     setIf('add-ram', parsed.ram);
@@ -432,6 +450,7 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
     setIf('add-display', parsed.display);
     setIf('add-price', parsed.price);
     setIf('add-mrp', parsed.mrp);
+    setIf('add-stock-qty', parsed.stockQty || 1);
     setIf('add-condition', parsed.condition);
     setIf('add-warranty', /\bwarranty\b/i.test(rawInput) ? parsed.warranty : '6 Months Replacement Warranty / 1 Month Testing Warranty');
     setIf('add-description', parsed.description);

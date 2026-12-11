@@ -4,6 +4,7 @@
  */
 
 import {
+  app,
   db,
   DEFAULT_LAPTOPS,
   formatINR,
@@ -17,6 +18,7 @@ import {
   aiDraftEnquiryReply,
   refreshServerConfig,
   startAutonomousLoop,
+  stopAutonomousLoop,
   autoProcessNewEnquiry,
   getAutoDraftForEnquiry
 } from './ai-team.js';
@@ -27,23 +29,58 @@ import {
 } from './auditor-ui.js';
 
 import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+import {
   collection,
   onSnapshot,
   addDoc,
   updateDoc,
   deleteDoc,
   doc,
-  serverTimestamp,
-  query,
-  orderBy
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const auth = getAuth(app);
+const PRODUCT_CATEGORIES = ['Laptops', 'Tiny PCs', 'Desktops', 'Printers', 'CCTV', 'Accessories'];
+const ENQUIRY_STATUSES = ['New', 'Contacted', 'Follow-up', 'Quotation Sent', 'Converted', 'Closed', 'Not Interested'];
 
 let currentInventory = [];
 let currentEnquiries = [];
 let uploadedImages = [];
 let editingProductId = null;
 let initialEnquiryLoad = true;
+let unsubProducts = null;
+let unsubEnquiries = null;
 const MAX_PRODUCT_PHOTOS = 5;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeIndianPhone(raw) {
+  const s = String(raw || '').trim();
+  const digits = s.replace(/\D/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+  if (digits.startsWith('0') && digits.length === 11) return `+91${digits.slice(1)}`;
+  if (s.startsWith('+') && digits) return `+${digits}`;
+  return digits;
+}
+
+function whatsappDigits(raw) {
+  return normalizeIndianPhone(raw).replace(/^\+/, '');
+}
 
 function playNotificationChime() {
   try {
@@ -62,26 +99,128 @@ function playNotificationChime() {
   } catch { /* ignore */ }
 }
 
+function stopRealTimeListeners() {
+  if (unsubProducts) { unsubProducts(); unsubProducts = null; }
+  if (unsubEnquiries) { unsubEnquiries(); unsubEnquiries = null; }
+}
+
+function renderAdminLoginScreen() {
+  const mainPanel = document.getElementById('admin-main-panel');
+  if (!mainPanel) return;
+  mainPanel.innerHTML = `
+    <div style="max-width: 440px; margin: 45px auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 32px; box-shadow: var(--shadow-md);">
+      <div style="text-align: center; margin-bottom: 22px;">
+        <span style="display: inline-block; background: rgba(0, 153, 216, 0.1); color: var(--primary); font-weight: 700; font-size: 0.78rem; padding: 4px 12px; border-radius: 99px; margin-bottom: 10px;">
+          🔐 Shared Firebase Auth (Web + Android App)
+        </span>
+        <h2 style="margin: 0 0 6px; font-size: 1.45rem; color: var(--text-main);">Campos Admin Sign-In</h2>
+        <p style="margin: 0; font-size: 0.85rem; color: var(--text-muted);">
+          Sign in with your authorized Firebase Admin account to manage live inventory, enquiries &amp; AI tools.
+        </p>
+      </div>
+      <form id="admin-login-form">
+        <div class="form-group">
+          <label class="form-label" for="login-email">Admin Email *</label>
+          <input type="email" id="login-email" class="form-control" value="campostechgoa@gmail.com" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="login-password">Password *</label>
+          <input type="password" id="login-password" class="form-control" placeholder="Enter Firebase Admin password" required autocomplete="current-password">
+        </div>
+        <div id="admin-login-error" style="display: none; background: var(--danger-bg); color: var(--danger); font-size: 0.82rem; padding: 10px 12px; border-radius: var(--radius-sm); margin-bottom: 14px;"></div>
+        <button type="submit" id="btn-admin-login" class="btn btn-primary" style="width: 100%; padding: 12px; font-weight: 700;">
+          🔓 Sign In to Admin Panel
+        </button>
+        <button type="button" id="btn-admin-forgot" class="btn btn-outline" style="width: 100%; padding: 9px; margin-top: 10px; font-size: 0.82rem;">
+          Send Password Reset Email
+        </button>
+      </form>
+    </div>
+  `;
+
+  const errBox = document.getElementById('admin-login-error');
+  document.getElementById('admin-login-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('login-email')?.value?.trim() || '';
+    const pass = document.getElementById('login-password')?.value || '';
+    const btn = document.getElementById('btn-admin-login');
+    if (errBox) errBox.style.display = 'none';
+    if (btn) { btn.disabled = true; btn.innerText = 'Signing in...'; }
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+      showToast('🟢 Signed in to Campos Firebase Admin!');
+    } catch (err) {
+      if (errBox) {
+        errBox.innerText = err.message || 'Sign-in failed.';
+        errBox.style.display = 'block';
+      }
+      if (btn) { btn.disabled = false; btn.innerText = '🔓 Sign In to Admin Panel'; }
+    }
+  });
+
+  document.getElementById('btn-admin-forgot')?.addEventListener('click', async () => {
+    const email = document.getElementById('login-email')?.value?.trim() || '';
+    if (!email) return showToast('Enter admin email first.', 'info');
+    try {
+      await sendPasswordResetEmail(auth, email);
+      showToast(`📧 Password reset link sent to ${email}`);
+    } catch (err) {
+      if (errBox) {
+        errBox.innerText = err.message || 'Could not send reset email.';
+        errBox.style.display = 'block';
+      }
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   await refreshServerConfig();
-  renderAdminDashboardShell();
-  startRealTimeListeners();
-  startAutonomousLoop(
-    () => ({ inventory: currentInventory, enquiries: currentEnquiries }),
-    { onAutoStandardizeInventory: standardizeInventorySpecs }
-  );
 
-  // Handle Google Business OAuth callback redirect notifications
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('gbp') === 'connected') {
-    switchAdminTab('ai-team');
-    showToast('🟢 Google Business connected locally!');
-    window.history.replaceState({}, '', '/');
-  } else if (params.get('gbp_error')) {
-    switchAdminTab('ai-team');
-    alert('Google connect error: ' + params.get('gbp_error'));
-    window.history.replaceState({}, '', '/');
-  }
+  const logoutBtn = document.getElementById('btn-admin-logout');
+  const userBadge = document.getElementById('admin-auth-user');
+  logoutBtn?.addEventListener('click', async () => {
+    await signOut(auth);
+    showToast('Logged out.');
+  });
+
+  onAuthStateChanged(auth, (user) => {
+    stopRealTimeListeners();
+    stopAutonomousLoop();
+
+    if (!user) {
+      if (logoutBtn) logoutBtn.style.display = 'none';
+      if (userBadge) userBadge.style.display = 'none';
+      renderAdminLoginScreen();
+      return;
+    }
+
+    if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+    if (userBadge) {
+      userBadge.innerText = `👤 ${user.email || 'Admin'}`;
+      userBadge.style.display = 'inline-flex';
+    }
+
+    const mainPanel = document.getElementById('admin-main-panel');
+    if (mainPanel) mainPanel.innerHTML = '';
+    renderAdminDashboardShell();
+    startRealTimeListeners();
+    startAutonomousLoop(
+      () => ({ inventory: currentInventory, enquiries: currentEnquiries }),
+      { onAutoStandardizeInventory: standardizeInventorySpecs }
+    );
+
+    // Handle Google Business OAuth callback redirect notifications
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('gbp') === 'connected') {
+      switchAdminTab('ai-team');
+      showToast('🟢 Google Business connected locally!');
+      window.history.replaceState({}, '', '/');
+    } else if (params.get('gbp_error')) {
+      switchAdminTab('ai-team');
+      alert('Google connect error: ' + params.get('gbp_error'));
+      window.history.replaceState({}, '', '/');
+    }
+  });
 });
 
 function compressImageFile(file, maxDim = 760, quality = 0.72) {
@@ -243,13 +382,13 @@ function renderAdminDashboardShell() {
     </div>
 
     <div id="section-inventory">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
-        <h3 style="font-size: 1.3rem; color: var(--text-main);">Live Products &amp; Stock (Real-Time)</h3>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px;">
+        <h3 style="font-size: 1.3rem; color: var(--text-main);">Live Products &amp; Stock (Synced with Android App)</h3>
         <button id="btn-seed-defaults" class="btn btn-outline" style="font-size: 0.8rem; padding: 8px 14px;">⚡ Sync Default Stock to Firestore</button>
       </div>
       <div class="table-responsive">
         <table class="admin-table">
-          <thead><tr><th>Image</th><th>Laptop Model</th><th>Brand</th><th>Processor / RAM / SSD</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Image</th><th>Product / Category</th><th>Brand</th><th>Processor / RAM / SSD</th><th>Selling Price</th><th>Status / Qty</th><th>Actions</th></tr></thead>
           <tbody id="admin-products-table-body"><tr><td colspan="7" style="text-align:center; padding:25px;">Connecting to Firestore...</td></tr></tbody>
         </table>
       </div>
@@ -257,30 +396,32 @@ function renderAdminDashboardShell() {
 
     <div id="section-add-laptop" style="display: none;">
       <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 30px; max-width: 750px;">
-        <h3 id="add-form-title" style="font-size: 1.3rem; color: var(--text-main); margin: 0 0 14px;">Add New Laptop To Inventory</h3>
+        <h3 id="add-form-title" style="font-size: 1.3rem; color: var(--text-main); margin: 0 0 14px;">Add New Product To Inventory</h3>
         <div style="background: #fffbeb; border: 1.5px solid #fbbf24; border-radius: var(--radius-md); padding: 14px; margin-bottom: 20px;">
-          <label class="form-label" for="ai-raw-product-input" style="color: #92400e; margin-bottom: 6px; font-weight: 700;">✨ Tell AI Product Details (AI automatically fills SEO Title, Brand, Specs, Price &amp; Description below)</label>
+          <label class="form-label" for="ai-raw-product-input" style="color: #92400e; margin-bottom: 6px; font-weight: 700;">✨ Tell AI Product Details (AI automatically fills SEO Title, Category, Brand, Specs, Price &amp; Description below)</label>
           <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch;">
             <textarea id="ai-raw-product-input" class="form-control" rows="2" style="flex: 1; min-width: 240px; background: #fff; font-size: 0.88rem;" placeholder="e.g. Dell i3 10th gen 8gb ram 256gb ssd 15.6 inch rs 17500 fresh condition"></textarea>
             <button type="button" id="btn-ai-autofill" class="btn" style="background: #f39200; color: #fff; font-weight: 700; border: none; padding: 10px 18px; white-space: nowrap;">✨ AI Auto-Fill Form</button>
           </div>
         </div>
         <form id="add-laptop-form">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-            <div class="form-group"><label class="form-label" for="add-title">Laptop Model Name *</label><input type="text" id="add-title" class="form-control" required></div>
+          <div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px;">
+            <div class="form-group"><label class="form-label" for="add-title">Product Model Name *</label><input type="text" id="add-title" class="form-control" required></div>
+            <div class="form-group"><label class="form-label" for="add-category">Category *</label><select id="add-category" class="form-control" required>${PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select></div>
             <div class="form-group"><label class="form-label" for="add-brand">Brand *</label><select id="add-brand" class="form-control" required><option value="Dell">Dell</option><option value="HP">HP</option><option value="Lenovo">Lenovo</option><option value="Apple">Apple</option><option value="Asus">Asus</option><option value="Acer">Acer</option><option value="Other">Other</option></select></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-            <div class="form-group"><label class="form-label" for="add-processor">Processor (CPU) *</label><input type="text" id="add-processor" class="form-control" required></div>
-            <div class="form-group"><label class="form-label" for="add-ram">RAM Memory *</label><input type="text" id="add-ram" class="form-control" required></div>
+            <div class="form-group"><label class="form-label" for="add-processor">Processor (CPU) / Key Spec</label><input type="text" id="add-processor" class="form-control"></div>
+            <div class="form-group"><label class="form-label" for="add-ram">RAM Memory</label><input type="text" id="add-ram" class="form-control"></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-            <div class="form-group"><label class="form-label" for="add-storage">Storage SSD/HDD *</label><input type="text" id="add-storage" class="form-control" required></div>
-            <div class="form-group"><label class="form-label" for="add-display">Display Size &amp; Type *</label><input type="text" id="add-display" class="form-control" required></div>
+            <div class="form-group"><label class="form-label" for="add-storage">Storage SSD/HDD</label><input type="text" id="add-storage" class="form-control"></div>
+            <div class="form-group"><label class="form-label" for="add-display">Display Size &amp; Type</label><input type="text" id="add-display" class="form-control"></div>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 0.8fr 1fr; gap: 16px;">
             <div class="form-group"><label class="form-label" for="add-price">Selling Price (₹) *</label><input type="number" id="add-price" class="form-control" required></div>
             <div class="form-group"><label class="form-label" for="add-mrp">Original MRP (₹)</label><input type="number" id="add-mrp" class="form-control"></div>
+            <div class="form-group"><label class="form-label" for="add-stock-qty">Stock Qty</label><input type="number" id="add-stock-qty" class="form-control" min="0" value="1"></div>
             <div class="form-group"><label class="form-label" for="add-status">Stock Availability</label><select id="add-status" class="form-control"><option value="available">Available (In Stock)</option><option value="sold">Sold Out</option></select></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
@@ -380,6 +521,10 @@ function switchAdminTab(tab) {
 function resetFormToAddMode() {
   editingProductId = null;
   document.getElementById('add-laptop-form')?.reset();
+  const catEl = document.getElementById('add-category');
+  const qtyEl = document.getElementById('add-stock-qty');
+  if (catEl) catEl.value = 'Laptops';
+  if (qtyEl) qtyEl.value = 1;
   const rawAiInput = document.getElementById('ai-raw-product-input');
   if (rawAiInput) rawAiInput.value = '';
   resetPhotoUploadUI();
@@ -387,7 +532,7 @@ function resetFormToAddMode() {
   const s = document.getElementById('btn-submit-laptop');
   const c = document.getElementById('btn-cancel-edit');
   const t = document.getElementById('tab-btn-add');
-  if (h) h.innerText = 'Add New Laptop To Inventory';
+  if (h) h.innerText = 'Add New Product To Inventory';
   if (s) s.innerText = 'Save & Add Live To Website';
   if (c) c.style.display = 'none';
   if (t) t.innerText = '➕ Add New Laptop';
@@ -402,29 +547,52 @@ function setupTabs() {
 }
 
 function startRealTimeListeners() {
-  onSnapshot(collection(db, "products"), (snapshot) => {
+  initialEnquiryLoad = true;
+
+  unsubProducts = onSnapshot(collection(db, "products"), (snapshot) => {
     currentInventory = [];
-    if (!snapshot.empty) snapshot.forEach(d => currentInventory.push({ id: d.id, ...d.data() }));
-    else currentInventory = [...DEFAULT_LAPTOPS];
+    if (!snapshot.empty) {
+      snapshot.forEach(d => currentInventory.push({ id: d.id, ...d.data() }));
+      currentInventory.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    } else {
+      currentInventory = [...DEFAULT_LAPTOPS];
+    }
     updateStats();
     renderProductsTable();
+  }, (err) => {
+    showToast(`Products sync error: ${err.message}`, 'info');
   });
 
-  onSnapshot(query(collection(db, "enquiries"), orderBy("createdAt", "desc")), (snapshot) => {
-    const prevCount = currentEnquiries.length;
+  unsubEnquiries = onSnapshot(collection(db, "enquiries"), (snapshot) => {
     currentEnquiries = [];
     snapshot.forEach(d => currentEnquiries.push({ id: d.id, ...d.data() }));
-    document.getElementById('stat-total-enquiries').innerText = currentEnquiries.length;
+    currentEnquiries.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    const statEl = document.getElementById('stat-total-enquiries');
+    if (statEl) statEl.innerText = currentEnquiries.length;
     renderEnquiriesTable();
 
-    if (!initialEnquiryLoad && currentEnquiries.length > prevCount) {
-      playNotificationChime();
-      showToast("🔔 New Customer Enquiry / Booking Received!", "info");
-      if (currentEnquiries[0]) {
-        autoProcessNewEnquiry(currentEnquiries[0], currentInventory, () => renderEnquiriesTable());
+    if (!initialEnquiryLoad) {
+      const addedNew = snapshot.docChanges()
+        .filter((ch) => ch.type === 'added')
+        .map((ch) => ({ id: ch.doc.id, ...ch.doc.data() }))
+        .filter((e) => String(e.status || 'New').toLowerCase() === 'new');
+
+      if (addedNew.length > 0) {
+        playNotificationChime();
+        showToast("🔔 New Customer Enquiry / Booking Received!", "info");
+        for (const lead of addedNew) {
+          autoProcessNewEnquiry(lead, currentInventory, () => renderEnquiriesTable());
+          fetch('/api/fcm/notify-enquiry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enquiryId: lead.id, enquiry: lead })
+          }).catch(() => {});
+        }
       }
     }
     initialEnquiryLoad = false;
+  }, (err) => {
+    showToast(`Enquiries sync error: ${err.message}`, 'info');
   });
 }
 
@@ -445,34 +613,46 @@ function renderProductsTable() {
   }
   tbody.innerHTML = currentInventory.map(item => {
     const isAvail = item.status === 'available';
-    const photoCount = Array.isArray(item.images) && item.images.length > 0 ? item.images.length : (item.image ? 1 : 0);
+    const photos = Array.isArray(item.images) ? item.images.filter(s => typeof s === 'string' && s.trim()) : [];
+    const cover = photos[0] || item.image || 'https://via.placeholder.com/80';
+    const photoCount = photos.length > 0 ? photos.length : (item.image ? 1 : 0);
+    const cat = item.category || 'Laptops';
+    const qty = Number.isFinite(Number(item.stockQty)) ? Number(item.stockQty) : 1;
     return `
       <tr>
-        <td><div style="position:relative; width:54px; height:42px;"><img src="${item.image || 'https://via.placeholder.com/80'}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:6px; border:1px solid var(--border);">${photoCount > 1 ? `<span style="position:absolute; bottom:-4px; right:-4px; background:var(--primary); color:#fff; font-size:0.62rem; font-weight:700; padding:1px 5px; border-radius:99px;">+${photoCount - 1}</span>` : ''}</div></td>
-        <td><strong>${item.title}</strong></td>
-        <td><span class="brand-badge" style="position:static;">${item.brand}</span></td>
-        <td style="font-size:0.8rem; color:var(--text-sub);">${item.processor} | ${item.ram} | ${item.storage}</td>
-        <td><strong>${formatINR(item.price)}</strong></td>
-        <td><span class="stock-badge ${isAvail ? 'badge-available' : 'badge-sold'}" style="position:static;">${isAvail ? 'Available' : 'Sold Out'}</span></td>
+        <td><div style="position:relative; width:54px; height:42px;"><img src="${escapeHtml(cover)}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:6px; border:1px solid var(--border);">${photoCount > 1 ? `<span style="position:absolute; bottom:-4px; right:-4px; background:var(--primary); color:#fff; font-size:0.62rem; font-weight:700; padding:1px 5px; border-radius:99px;">+${photoCount - 1}</span>` : ''}</div></td>
+        <td><strong>${escapeHtml(item.title)}</strong><div style="font-size:0.72rem; color:var(--text-sub);">${escapeHtml(cat)}</div></td>
+        <td><span class="brand-badge" style="position:static;">${escapeHtml(item.brand || 'Other')}</span></td>
+        <td style="font-size:0.8rem; color:var(--text-sub);">${escapeHtml(item.processor || '-')} | ${escapeHtml(item.ram || '-')} | ${escapeHtml(item.storage || '-')}</td>
+        <td><strong>${formatINR(Number(item.price) || 0)}</strong></td>
+        <td><span class="stock-badge ${isAvail ? 'badge-available' : 'badge-sold'}" style="position:static;">${isAvail ? `Available (${qty})` : 'Sold Out'}</span></td>
         <td>
-          <button class="btn btn-primary" onclick="window.startEditProduct('${item.id}')" style="padding:4px 10px; font-size:0.75rem; margin-right:6px;">✏️ Edit</button>
-          <button class="btn btn-outline" onclick="window.toggleProductStatus('${item.id}', '${item.status}')" style="padding:4px 8px; font-size:0.75rem; margin-right:6px;">${isAvail ? 'Mark Sold' : 'Mark Available'}</button>
-          <button class="btn btn-outline" onclick="window.deleteProduct('${item.id}')" style="padding:4px 8px; font-size:0.75rem; color:var(--danger); border-color:rgba(239,68,68,0.3);">Delete</button>
+          <button class="btn btn-primary" onclick="window.startEditProduct('${escapeHtml(item.id)}')" style="padding:4px 10px; font-size:0.75rem; margin-right:6px;">✏️ Edit</button>
+          <button class="btn btn-outline" onclick="window.toggleProductStatus('${escapeHtml(item.id)}', '${escapeHtml(item.status)}')" style="padding:4px 8px; font-size:0.75rem; margin-right:6px;">${isAvail ? 'Mark Sold' : 'Mark Available'}</button>
+          <button class="btn btn-outline" onclick="window.deleteProduct('${escapeHtml(item.id)}')" style="padding:4px 8px; font-size:0.75rem; color:var(--danger); border-color:rgba(239,68,68,0.3);">Delete</button>
         </td>
       </tr>`;
   }).join('');
 }
 
 window.toggleProductStatus = async function(id, currentStatus) {
-  const newStatus = currentStatus === 'available' ? 'sold' : 'available';
-  await updateDoc(doc(db, "products", id), { status: newStatus });
-  showToast(`Stock updated to ${newStatus.toUpperCase()}`);
+  try {
+    const newStatus = currentStatus === 'available' ? 'sold' : 'available';
+    await updateDoc(doc(db, "products", id), { status: newStatus, updatedAt: serverTimestamp() });
+    showToast(`Stock updated to ${newStatus.toUpperCase()}`);
+  } catch (err) {
+    showToast(`Update failed: ${err.message}`, 'info');
+  }
 };
 
 window.deleteProduct = async function(id) {
-  if (!confirm("Remove this laptop?")) return;
-  await deleteDoc(doc(db, "products", id));
-  showToast("Product deleted");
+  if (!confirm("Remove this product?")) return;
+  try {
+    await deleteDoc(doc(db, "products", id));
+    showToast("Product deleted");
+  } catch (err) {
+    showToast(`Delete failed: ${err.message}`, 'info');
+  }
 };
 
 window.startEditProduct = function(id) {
@@ -481,6 +661,7 @@ window.startEditProduct = function(id) {
   editingProductId = id;
   switchAdminTab('add');
   document.getElementById('add-title').value = item.title || '';
+  document.getElementById('add-category').value = PRODUCT_CATEGORIES.includes(item.category) ? item.category : 'Laptops';
   document.getElementById('add-brand').value = item.brand || 'Dell';
   document.getElementById('add-processor').value = item.processor || '';
   document.getElementById('add-ram').value = item.ram || '';
@@ -488,12 +669,15 @@ window.startEditProduct = function(id) {
   document.getElementById('add-display').value = item.display || '';
   document.getElementById('add-price').value = item.price || '';
   document.getElementById('add-mrp').value = item.mrp || '';
+  document.getElementById('add-stock-qty').value = Number.isFinite(Number(item.stockQty)) ? Number(item.stockQty) : 1;
   document.getElementById('add-status').value = item.status || 'available';
   document.getElementById('add-condition').value = item.condition || '';
   document.getElementById('add-warranty').value = item.warranty || '';
   document.getElementById('add-description').value = item.description || '';
   resetPhotoUploadUI();
-  uploadedImages = Array.isArray(item.images) && item.images.length ? [...item.images] : (item.image ? [item.image] : []);
+  uploadedImages = Array.isArray(item.images) && item.images.length
+    ? item.images.filter(s => typeof s === 'string' && s.trim())
+    : (item.image ? [item.image] : []);
   renderPhotoGalleryPreview();
   document.getElementById('add-form-title').innerText = `✏️ Edit Product: ${item.title}`;
   document.getElementById('btn-submit-laptop').innerText = '💾 Update Product Live';
@@ -505,6 +689,7 @@ window.startEditProduct = function(id) {
 async function handleAddLaptop(e) {
   e.preventDefault();
   const title = document.getElementById('add-title').value.trim();
+  const category = document.getElementById('add-category').value || 'Laptops';
   const brand = document.getElementById('add-brand').value;
   const processor = document.getElementById('add-processor').value.trim();
   const ram = document.getElementById('add-ram').value.trim();
@@ -512,6 +697,8 @@ async function handleAddLaptop(e) {
   const display = document.getElementById('add-display').value.trim();
   const price = Number(document.getElementById('add-price').value);
   const mrp = Number(document.getElementById('add-mrp').value) || (price * 2);
+  const stockQtyRaw = Number(document.getElementById('add-stock-qty').value);
+  const stockQty = Number.isFinite(stockQtyRaw) && stockQtyRaw >= 0 ? Math.floor(stockQtyRaw) : 1;
   const status = document.getElementById('add-status').value;
   const condition = document.getElementById('add-condition').value.trim();
   const warranty = document.getElementById('add-warranty').value.trim();
@@ -521,30 +708,52 @@ async function handleAddLaptop(e) {
   if (!finalImages.length) finalImages.push('https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80');
 
   const productData = {
-    title, brand, processor, ram, storage, display,
-    price, mrp, status, condition, warranty,
+    title, category, brand, processor, ram, storage, display,
+    price, mrp, stockQty, status, condition, warranty,
     image: finalImages[0], images: finalImages,
     description: document.getElementById('add-description').value.trim()
   };
 
-  if (editingProductId) {
-    await updateDoc(doc(db, "products", editingProductId), { ...productData, updatedAt: serverTimestamp() });
-    showToast("✅ Product updated live!");
-  } else {
-    await addDoc(collection(db, "products"), { ...productData, createdAt: serverTimestamp() });
-    showToast("Laptop added live!");
+  try {
+    if (editingProductId) {
+      await updateDoc(doc(db, "products", editingProductId), { ...productData, updatedAt: serverTimestamp() });
+      showToast("✅ Product updated live!");
+    } else {
+      await addDoc(collection(db, "products"), { ...productData, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      showToast("✅ Product added live & synced to Android!");
+    }
+    resetFormToAddMode();
+    switchAdminTab('products');
+  } catch (err) {
+    showToast(`Save failed: ${err.message}`, 'info');
   }
-  resetFormToAddMode();
-  switchAdminTab('products');
 }
 
 async function seedDefaultProducts() {
   if (!confirm("Upload standard certified laptops into Firestore?")) return;
-  for (const lap of DEFAULT_LAPTOPS) {
-    const { id, ...data } = lap;
-    await addDoc(collection(db, "products"), { ...data, createdAt: serverTimestamp() });
+  try {
+    for (const lap of DEFAULT_LAPTOPS) {
+      const { id, ...data } = lap;
+      await addDoc(collection(db, "products"), {
+        ...data,
+        category: data.category || 'Laptops',
+        stockQty: data.stockQty ?? 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+    }
+    showToast("Default laptops synced!");
+  } catch (err) {
+    showToast(`Seed failed: ${err.message}`, 'info');
   }
-  showToast("Default laptops synced!");
+}
+
+function getStatusBadgeStyle(status) {
+  const s = String(status || 'New');
+  if (s === 'New') return 'background:#fff7ed; color:#c2410c; border:1px solid #fdba74;';
+  if (s === 'Converted') return 'background:#dcfce7; color:#15803d; border:1px solid #86efac;';
+  if (s === 'Closed' || s === 'Not Interested') return 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;';
+  return 'background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;';
 }
 
 function renderEnquiriesTable() {
@@ -556,26 +765,57 @@ function renderEnquiriesTable() {
   }
   tbody.innerHTML = currentEnquiries.map(enq => {
     const phone = enq.phone || '';
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
-    const waChat = `https://wa.me/91${cleanPhone}?text=Hello%20${encodeURIComponent(enq.customerName || '')},%20regarding%20your%20laptop%20enquiry%20at%20Campos%20Technologies...`;
+    const waDigits = whatsappDigits(phone);
+    const telHref = normalizeIndianPhone(phone) || phone;
+    const waChat = `https://wa.me/${waDigits}?text=Hello%20${encodeURIComponent(enq.customerName || '')},%20regarding%20your%20enquiry%20at%20Campos%20Technologies...`;
+    const status = enq.status || 'New';
+    const metaExtras = [
+      enq.type ? `<span style="font-weight:600; color:var(--primary);">${escapeHtml(enq.type)}</span>` : '',
+      enq.location ? `📍 ${escapeHtml(enq.location)}` : '',
+      enq.email ? `✉️ ${escapeHtml(enq.email)}` : ''
+    ].filter(Boolean).join(' • ');
+    const notesLine = enq.adminNotes
+      ? `<div style="margin-top:4px; font-size:0.75rem; color:#0369a1; background:#f0f9ff; padding:3px 6px; border-radius:4px;">📝 ${escapeHtml(enq.adminNotes)}</div>`
+      : '';
+
     return `
       <tr>
         <td style="font-size:0.78rem; color:var(--text-sub);">${enq.createdAt?.toDate ? enq.createdAt.toDate().toLocaleDateString() : 'Just now'}</td>
-        <td><strong>${enq.customerName || 'Anonymous'}</strong></td>
-        <td><a href="tel:${phone}" style="color:var(--secondary);">${phone}</a></td>
-        <td>${enq.laptopModel || '-'}</td>
-        <td style="max-width:250px; font-size:0.82rem; color:var(--text-muted);">${enq.problemDescription || '-'}</td>
-        <td><span class="stock-badge badge-available" style="position:static;">${enq.status || 'New'}</span></td>
+        <td>
+          <strong>${escapeHtml(enq.customerName || 'Anonymous')}</strong>
+          ${metaExtras ? `<div style="font-size:0.72rem; color:var(--text-sub); margin-top:2px;">${metaExtras}</div>` : ''}
+        </td>
+        <td><a href="tel:${escapeHtml(telHref)}" style="color:var(--secondary);">${escapeHtml(phone)}</a></td>
+        <td>${escapeHtml(enq.laptopModel || '-')}</td>
+        <td style="max-width:250px; font-size:0.82rem; color:var(--text-muted);">${escapeHtml(enq.problemDescription || '-')}${notesLine}</td>
+        <td>
+          <select class="enq-status-select" data-enq-id="${escapeHtml(enq.id)}" style="font-size:0.74rem; font-weight:700; padding:4px 8px; border-radius:99px; cursor:pointer; ${getStatusBadgeStyle(status)}">
+            ${ENQUIRY_STATUSES.map(st => `<option value="${st}" ${st === status ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+        </td>
         <td>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${cleanPhone ? `<a href="${waChat}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding:4px 10px; font-size:0.75rem;">💬 Reply</a>` : ''}
-            <button type="button" class="btn btn-outline btn-ai-draft-enq" data-enq-id="${enq.id}" style="padding:4px 9px; font-size:0.75rem; ${getAutoDraftForEnquiry(enq.id) ? 'border-color:#15803d; color:#15803d; font-weight:600;' : ''}">
+            ${waDigits ? `<a href="${waChat}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding:4px 10px; font-size:0.75rem;">💬 Reply</a>` : ''}
+            <button type="button" class="btn btn-outline btn-ai-draft-enq" data-enq-id="${escapeHtml(enq.id)}" style="padding:4px 9px; font-size:0.75rem; ${getAutoDraftForEnquiry(enq.id) ? 'border-color:#15803d; color:#15803d; font-weight:600;' : ''}">
               ${getAutoDraftForEnquiry(enq.id) ? '✅ AI Reply Ready' : '🤖 AI Draft'}
             </button>
           </div>
         </td>
       </tr>`;
   }).join('');
+
+  tbody.querySelectorAll('.enq-status-select').forEach((sel) => {
+    sel.addEventListener('change', async () => {
+      const id = sel.getAttribute('data-enq-id');
+      const nextStatus = sel.value;
+      try {
+        await updateDoc(doc(db, "enquiries", id), { status: nextStatus, updatedAt: serverTimestamp() });
+        showToast(`Status updated to ${nextStatus}`);
+      } catch (err) {
+        showToast(`Status update failed: ${err.message}`, 'info');
+      }
+    });
+  });
 
   tbody.querySelectorAll('.btn-ai-draft-enq').forEach((btn) => {
     btn.addEventListener('click', () => {

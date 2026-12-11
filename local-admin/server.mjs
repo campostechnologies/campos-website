@@ -7,6 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import dns from 'node:dns';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { runFullSiteAudit } from './auditor.mjs';
 
@@ -32,6 +33,7 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const ENV_PATH = path.join(__dirname, '.env.local');
 const TOKENS_PATH = path.join(__dirname, 'tokens.json');
 const STORE_PATH = path.join(__dirname, 'store.json');
+const SERVICE_ACCOUNT_PATH = path.join(__dirname, 'firebase-service-account.json');
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.CAMPOS_ADMIN_PORT || 4321);
@@ -670,6 +672,107 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/gbp/disconnect' && req.method === 'POST') {
       if (fs.existsSync(TOKENS_PATH)) fs.unlinkSync(TOKENS_PATH);
       return sendJson(res, 200, { ok: true });
+    }
+
+    // 4b. Optional Spark-Plan FCM Data-Only Relay to Android Admin Devices
+    if (pathname === '/api/fcm/notify-enquiry' && req.method === 'POST') {
+      if (!fs.existsSync(SERVICE_ACCOUNT_PATH)) {
+        return sendJson(res, 200, {
+          ok: false,
+          skipped: true,
+          reason: 'No local-admin/firebase-service-account.json configured (Spark Android listener active).'
+        });
+      }
+      const body = await readRequestBody(req);
+      const enquiry = body.enquiry || {};
+      const enquiryId = String(body.enquiryId || enquiry.id || '').trim();
+      if (!enquiryId) return sendJson(res, 400, { error: 'enquiryId required' });
+
+      const sa = JSON.parse(fs.readFileSync(SERVICE_ACCOUNT_PATH, 'utf8'));
+      const projectId = sa.project_id || 'campostechnologies-30c28';
+      const nowSec = Math.floor(Date.now() / 1000);
+      const b64Url = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+      const header = b64Url({ alg: 'RS256', typ: 'JWT' });
+      const claim = b64Url({
+        iss: sa.client_email,
+        scope: 'https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/datastore',
+        aud: 'https://oauth2.googleapis.com/token',
+        iat: nowSec,
+        exp: nowSec + 3600
+      });
+      const sign = crypto.createSign('RSA-SHA256');
+      sign.update(`${header}.${claim}`);
+      const assertion = `${header}.${claim}.${sign.sign(sa.private_key, 'base64url')}`;
+
+      const tokRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          assertion
+        }).toString()
+      });
+      const tokData = await tokRes.json();
+      if (!tokRes.ok || !tokData.access_token) {
+        return sendJson(res, 502, { error: tokData.error_description || 'Service account OAuth failed' });
+      }
+
+      const queryRes = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokData.access_token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId: 'adminDevices' }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath: 'active' },
+                  op: 'EQUAL',
+                  value: { booleanValue: true }
+                }
+              }
+            }
+          })
+        }
+      );
+      const rows = await queryRes.json().catch(() => []);
+      const tokens = (Array.isArray(rows) ? rows : [])
+        .map((r) => r?.document?.fields?.fcmToken?.stringValue)
+        .filter((t) => typeof t === 'string' && t.length > 0);
+
+      if (!tokens.length) {
+        return sendJson(res, 200, { ok: true, sent: 0, reason: 'No active adminDevices tokens found.' });
+      }
+
+      const results = await Promise.all(tokens.map((token) =>
+        fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokData.access_token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            message: {
+              token,
+              android: { priority: 'HIGH', ttl: '60s' },
+              data: {
+                enquiryId,
+                type: String(enquiry.type || 'Repair Booking'),
+                customerName: String(enquiry.customerName || 'Website Customer'),
+                phone: String(enquiry.phone || ''),
+                laptopModel: String(enquiry.laptopModel || ''),
+                problemDescription: String(enquiry.problemDescription || '')
+              }
+            }
+          })
+        }).then((r) => r.ok)
+      ));
+
+      return sendJson(res, 200, { ok: true, sent: results.filter(Boolean).length, total: tokens.length });
     }
 
     // 5. Static Files (Local Admin + Shared CSS/Images/App JS from public/)
