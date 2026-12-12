@@ -143,6 +143,7 @@ export async function callOpenRouter(messages, options = {}) {
     body: JSON.stringify({
       model: options.model || serverConfig.openRouterModel || 'openrouter/free',
       temperature: options.temperature ?? 0.35,
+      max_tokens: options.max_tokens || 2400,
       expectJson: Boolean(options.expectJson),
       messages
     })

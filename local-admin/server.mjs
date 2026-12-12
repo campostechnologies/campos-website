@@ -448,7 +448,7 @@ const server = http.createServer(async (req, res) => {
           body: JSON.stringify({
             model: useModel,
             temperature: body.temperature ?? 0.35,
-            max_tokens: body.max_tokens || 1200,
+            max_tokens: Math.min(4096, Math.max(256, Number(body.max_tokens) || 2400)),
             messages: finalMessages
           }),
           signal: AbortSignal.timeout(45000)

@@ -17,6 +17,13 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function formatPlanMarkdownHtml(text) {
+  return escapeHtml(text)
+    .replace(/^###\s+(.+)$/gm, '<div style="font-weight:700; color:var(--primary); margin:10px 0 4px;">$1</div>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code style="background:rgba(15,23,42,0.06); padding:1px 5px; border-radius:4px;">$1</code>');
+}
+
 function scoreColor(val) {
   if (val >= 90) return '#15803d';
   if (val >= 70) return '#b45309';
@@ -300,7 +307,7 @@ export async function setupAuditorTrainerPanel(getStateFn) {
       const plan = await callOpenRouter([
         {
           role: 'system',
-          content: 'You are a Senior Technical SEO, Schema & GEO Auditor strictly for "Campos Technologies" (NOTE: NEVER spell it "Campus"). Only recommend missing fixes — do NOT ask to add schemas that already exist in EXISTING_PAGES_DATA.'
+          content: 'You are a Senior Technical SEO, Schema & GEO Auditor strictly for "Campos Technologies" (NOTE: NEVER spell it "Campus"). Only recommend real missing fixes — do NOT ask to add schemas or keywords that already exist in EXISTING_PAGES_DATA or GSC KEYWORD GAPS. Keep each point concise (2-3 bullets max) so the complete Top 5 finishes cleanly without truncation.'
         },
         {
           role: 'user',
@@ -310,10 +317,10 @@ ISSUES: ${JSON.stringify(currentAudit.issues)}
 EXISTING_PAGES_DATA: ${JSON.stringify(currentAudit.pages.map((p) => ({ path: p.path, titleLen: p.titleLen, metaDescLen: p.metaDescLen, schemas: p.schemas, hasNap: p.hasNap })))}
 GSC KEYWORD GAPS: ${JSON.stringify(currentAudit.keywordCoverage)}
 
-List Top 5 real remaining fixes prioritized by Google/AI ranking impact.`
+List Top 5 real remaining fixes (or high-leverage next growth actions if 100/100) prioritized by Google/AI ranking impact.`
         }
-      ]);
-      if (content) content.innerText = plan;
+      ], { max_tokens: 2600 });
+      if (content) content.innerHTML = formatPlanMarkdownHtml(plan);
     } catch (err) {
       if (content) content.innerText = 'Error: ' + err.message;
     } finally {
@@ -369,7 +376,7 @@ List Top 5 real remaining fixes prioritized by Google/AI ranking impact.`
           role: 'user',
           content: `LIVE STOCK:\n${stockSummary}\n\nLATEST SITE AUDIT SCORES:\n${JSON.stringify(currentAudit?.scores || 'Not run yet')}\n\nUSER REQUEST:\n${q}`
         }
-      ]);
+      ], { max_tokens: 2400 });
       if (outEl) outEl.innerText = reply;
     } catch (err) {
       if (outEl) outEl.innerText = 'Error: ' + err.message;
