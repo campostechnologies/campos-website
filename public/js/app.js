@@ -204,6 +204,54 @@ function getProductPhotos(item) {
   return [];
 }
 
+// Sync Live Firestore Products into JSON-LD Product + Offer Schema
+function syncLiveProductJsonLd(products) {
+  if (typeof document === 'undefined' || !Array.isArray(products) || !products.length) return;
+  const availableItems = products.filter(p => p.status === 'available').slice(0, 20);
+  if (!availableItems.length) return;
+
+  const schemaObj = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "name": "Live Refurbished Laptops & Hardware - Campos Technologies Goa",
+    "itemListElement": availableItems.map((p, idx) => {
+      const photos = getProductPhotos(p);
+      const rawImg = photos[0] || '';
+      const schemaImg = /^https?:\/\//i.test(rawImg) ? rawImg : 'https://campostechnologies.com/images/logo.png';
+      return {
+        "@type": "ListItem",
+        "position": idx + 1,
+        "item": {
+          "@type": "Product",
+          "name": p.title || 'Refurbished Laptop',
+          "image": schemaImg,
+          "description": `${p.description || 'Tested hardware in Goa'}${p.warranty ? ' Warranty: ' + p.warranty : ''}`,
+          "brand": { "@type": "Brand", "name": p.brand || 'Campos' },
+          "category": p.category || 'Laptops',
+          "offers": {
+            "@type": "Offer",
+            "priceCurrency": "INR",
+            "price": String(Number(p.price) || 0),
+            "itemCondition": "https://schema.org/RefurbishedCondition",
+            "availability": "https://schema.org/InStock",
+            "seller": { "@type": "Organization", "name": "Campos Technologies" },
+            "url": window.location.href
+          }
+        }
+      };
+    })
+  };
+
+  let tag = document.getElementById('dynamic-product-jsonld');
+  if (!tag) {
+    tag = document.createElement('script');
+    tag.id = 'dynamic-product-jsonld';
+    tag.type = 'application/ld+json';
+    document.head.appendChild(tag);
+  }
+  tag.textContent = JSON.stringify(schemaObj);
+}
+
 // Render Products Grid & Multi-Photo Gallery Support
 let renderedCatalog = [];
 
@@ -314,6 +362,8 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
       </div>
     `;
   }).join('');
+
+  syncLiveProductJsonLd(laptops);
 }
 
 // Product Photo Gallery Lightbox Modal (Supports Multi-Photo Swipe/Click)

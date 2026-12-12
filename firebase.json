@@ -51,6 +51,25 @@
       {
         "source": "/printer-repair-service-goa",
         "destination": "/printer-repair-service-goa.html"
+      },
+      {
+        "source": "/guides",
+        "destination": "/guides.html"
+      },
+      {
+        "source": "/laptop-repair-margao",
+        "destination": "/laptop-repair-margao.html"
+      },
+      {
+        "source": "/cctv-installation-calangute",
+        "destination": "/cctv-installation-calangute.html"
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/laptop-repair-panjim",
+        "destination": "/laptop-repair-panaji",
+        "type": 301
       }
     ],
     "headers": [
