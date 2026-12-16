@@ -48,7 +48,7 @@ export const DEFAULT_LAPTOPS = [
     mrp: 78000,
     warranty: "3 Months Testing Warranty",
     status: "available",
-    image: "images/dell-latitude.jpg",
+    image: "images/dell-latitude.webp",
     description: "Business-class corporate ultrabook with 12th Gen performance, backlit keyboard, Wi-Fi 6, USB Type-C Thunderbolt."
   },
   {
@@ -66,7 +66,7 @@ export const DEFAULT_LAPTOPS = [
     mrp: 85000,
     warranty: "3 Months Testing Warranty",
     status: "available",
-    image: "images/hp-elitebook.jpg",
+    image: "images/hp-elitebook.webp",
     description: "Premium aluminum unibody, Bang & Olufsen audio, fast charging, excellent 5-6 hour battery life."
   },
   {
@@ -84,7 +84,7 @@ export const DEFAULT_LAPTOPS = [
     mrp: 65000,
     warranty: "1 Month Testing Warranty",
     status: "available",
-    image: "images/lenovo-thinkpad.jpg",
+    image: "images/lenovo-thinkpad.webp",
     description: "Legendary ThinkPad spill-resistant keyboard, dual battery design, rugged military-grade durability."
   },
   {
@@ -329,7 +329,7 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
           <span class="stock-badge ${isAvailable ? 'badge-available' : 'badge-sold'}">
             ${stockText}
           </span>
-          <img src="${escapeHtml(coverImg)}" alt="${safeTitle} - Campos Technologies" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'">
+          <img src="${escapeHtml(coverImg)}" alt="${safeTitle} - Campos Technologies" width="480" height="358" loading="lazy" onerror="this.src='images/dell-latitude.webp'">
           <span class="photo-count-badge">
             ${ICONS.camera} ${photos.length > 1 ? `${photos.length} Photos` : 'Gallery'}
           </span>
@@ -772,9 +772,9 @@ function renderCartDrawerBody() {
     </div>
 
     <form id="cart-checkout-form" style="display:flex; flex-direction:column; gap:10px; margin-top:14px;">
-      <input type="text" id="cart-cust-name" class="form-control" placeholder="Your Full Name *" required style="padding:10px 12px; font-size:0.86rem;">
-      <input type="tel" id="cart-cust-phone" class="form-control" placeholder="Mobile / WhatsApp Number *" required style="padding:10px 12px; font-size:0.86rem;">
-      <input type="text" id="cart-cust-address" class="form-control" placeholder="Pickup at Panaji OR Delivery City/PIN (Optional)" style="padding:10px 12px; font-size:0.86rem;">
+      <input type="text" id="cart-cust-name" aria-label="Full Name" class="form-control" placeholder="Your Full Name *" required style="padding:10px 12px; font-size:0.86rem;">
+      <input type="tel" id="cart-cust-phone" aria-label="Mobile or WhatsApp Number" class="form-control" placeholder="Mobile / WhatsApp Number *" required style="padding:10px 12px; font-size:0.86rem;">
+      <input type="text" id="cart-cust-address" aria-label="Delivery Address or Store Pickup" class="form-control" placeholder="Pickup at Panaji OR Delivery City/PIN (Optional)" style="padding:10px 12px; font-size:0.86rem;">
       <button type="submit" id="btn-cart-checkout" class="btn btn-primary" style="width:100%; padding:11px;">Confirm Order Enquiry</button>
       <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%; padding:10px; text-align:center; justify-content:center;">${ICONS.chat} Checkout via WhatsApp</a>
     </form>
@@ -843,9 +843,9 @@ function injectHeaderCartControls() {
   if (document.getElementById('btn-header-cart')) return;
   getGuestUid();
 
-  // Upgrade floating WhatsApp pill from emoji to crisp SVG
+  // Upgrade floating WhatsApp pill from emoji to crisp SVG + accessible text
   document.querySelectorAll('.floating-whatsapp').forEach(el => {
-    el.innerHTML = `<svg class="ui-ico" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+    el.innerHTML = `<svg class="ui-ico" aria-hidden="true" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span class="sr-only">Chat with Campos Technologies on WhatsApp</span>`;
   });
 
   const navActions = document.querySelector('.nav-actions');
