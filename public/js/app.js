@@ -357,6 +357,20 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
                 </button>
               `}
             </div>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px;">
+              ${isAvailable ? `
+                <button type="button" onclick="window.addToCart('${safeId}', false)" class="btn btn-primary" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
+                  🛒 Add to Cart
+                </button>
+              ` : `
+                <button type="button" class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
+                  Out of Stock
+                </button>
+              `}
+              <button type="button" onclick="window.toggleWishlist('${safeId}')" data-product-id="${safeId}" class="btn btn-outline btn-wish-toggle ${isInWishlist(laptop.id) ? 'saved' : ''}" style="padding: 8px 10px; font-size: 0.78rem; white-space: nowrap;">
+                ${isInWishlist(laptop.id) ? '❤️ Saved' : '♡ Save'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -364,6 +378,388 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
   }).join('');
 
   syncLiveProductJsonLd(laptops);
+}
+
+// =========================================================================
+// SILENT GUEST UID + PERSISTENT CART & WISHLIST (localStorage, Zero Login)
+// =========================================================================
+const memoryFallback = {};
+function safeGetStorage(key) {
+  try { return window.localStorage.getItem(key); } catch { return memoryFallback[key] ?? null; }
+}
+function safeSetStorage(key, val) {
+  try { window.localStorage.setItem(key, val); } catch { memoryFallback[key] = val; }
+}
+
+export function getGuestUid() {
+  let uid = safeGetStorage('campos_guest_uid');
+  if (!uid) {
+    const rand = (window.crypto?.randomUUID ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 12) : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+    uid = `guest_${rand}`;
+    safeSetStorage('campos_guest_uid', uid);
+  }
+  return uid;
+}
+
+function getCartKey() { return `campos_cart_${getGuestUid()}`; }
+function getWishKey() { return `campos_wishlist_${getGuestUid()}`; }
+
+export function getCart() {
+  try {
+    const raw = JSON.parse(safeGetStorage(getCartKey()) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch { return []; }
+}
+
+function saveCart(items) {
+  safeSetStorage(getCartKey(), JSON.stringify(items));
+  updateCartAndWishBadges();
+  renderCartDrawerBody();
+}
+
+export function getWishlist() {
+  try {
+    const raw = JSON.parse(safeGetStorage(getWishKey()) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch { return []; }
+}
+
+function saveWishlist(items) {
+  safeSetStorage(getWishKey(), JSON.stringify(items));
+  updateCartAndWishBadges();
+  renderCartDrawerBody();
+  refreshProductCardWishButtons();
+}
+
+function findCatalogProduct(productId) {
+  return renderedCatalog.find(p => p.id === productId) || DEFAULT_LAPTOPS.find(p => p.id === productId);
+}
+
+function isInWishlist(productId) {
+  return getWishlist().some(w => w.id === productId);
+}
+
+function refreshProductCardWishButtons() {
+  document.querySelectorAll('.btn-wish-toggle').forEach(btn => {
+    const id = btn.getAttribute('data-product-id');
+    const saved = isInWishlist(id);
+    btn.classList.toggle('saved', saved);
+    btn.innerText = saved ? '❤️ Saved' : '♡ Save';
+  });
+}
+
+window.addToCart = function(productId, openDrawer = false) {
+  const item = findCatalogProduct(productId);
+  if (!item) return;
+  if (item.status !== 'available') {
+    showToast('This product is currently sold out.', 'info');
+    return;
+  }
+  const photos = getProductPhotos(item);
+  const cover = photos[0] || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80';
+  const cart = getCart();
+  const existing = cart.find(c => c.id === item.id);
+  const maxQty = Number(item.stockQty) > 0 ? Number(item.stockQty) : 5;
+  if (existing) {
+    if (existing.qty < maxQty) existing.qty += 1;
+    else showToast(`Max available stock (${maxQty}) already in cart.`, 'info');
+  } else {
+    cart.push({
+      id: item.id,
+      title: item.title || 'Hardware',
+      brand: item.brand || '',
+      price: Number(item.price) || 0,
+      image: cover,
+      qty: 1
+    });
+  }
+  saveCart(cart);
+  showToast(`Added "${item.title}" to cart!`);
+  if (openDrawer) window.openCartDrawer('cart');
+};
+
+window.toggleWishlist = function(productId) {
+  const item = findCatalogProduct(productId);
+  if (!item) return;
+  const list = getWishlist();
+  const idx = list.findIndex(w => w.id === productId);
+  if (idx !== -1) {
+    list.splice(idx, 1);
+    saveWishlist(list);
+    showToast('Removed from wishlist.', 'info');
+  } else {
+    const photos = getProductPhotos(item);
+    list.push({
+      id: item.id,
+      title: item.title || 'Hardware',
+      brand: item.brand || '',
+      price: Number(item.price) || 0,
+      status: item.status || 'available',
+      image: photos[0] || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'
+    });
+    saveWishlist(list);
+    showToast(`Saved "${item.title}" to wishlist!`);
+  }
+};
+
+let activeDrawerTab = 'cart';
+
+function updateCartAndWishBadges() {
+  const cartCount = getCart().reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
+  const wishCount = getWishlist().length;
+  const cartBadge = document.getElementById('campos-cart-badge');
+  const wishBadge = document.getElementById('campos-wish-badge');
+  const tabCartLabel = document.getElementById('drawer-tab-cart');
+  const tabWishLabel = document.getElementById('drawer-tab-wish');
+  if (cartBadge) cartBadge.innerText = String(cartCount);
+  if (wishBadge) wishBadge.innerText = String(wishCount);
+  if (tabCartLabel) tabCartLabel.innerText = `🛒 Cart (${cartCount})`;
+  if (tabWishLabel) tabWishLabel.innerText = `♡ Wishlist (${wishCount})`;
+}
+
+function buildCartSummaryText(cart) {
+  return cart.map((c, idx) => `${idx + 1}. ${c.title} x${c.qty} (${formatINR(c.price * c.qty)})`).join('\n');
+}
+
+function ensureCartDrawer() {
+  let overlay = document.getElementById('campos-cart-overlay');
+  if (overlay) return overlay;
+
+  overlay = document.createElement('div');
+  overlay.id = 'campos-cart-overlay';
+  overlay.className = 'cart-drawer-overlay';
+  overlay.innerHTML = `
+    <aside class="cart-drawer" role="dialog" aria-label="Shopping Cart and Wishlist">
+      <div class="cart-drawer-header">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:var(--text-main);">Campos Store Bag</h3>
+          <span id="cart-guest-uid-label" style="font-size:0.72rem; color:var(--text-sub);"></span>
+        </div>
+        <button type="button" id="cart-drawer-close" class="modal-close" style="position:static;" aria-label="Close bag">✕</button>
+      </div>
+      <div class="cart-drawer-tabs">
+        <button type="button" id="drawer-tab-cart" class="cart-tab-btn active">🛒 Cart (0)</button>
+        <button type="button" id="drawer-tab-wish" class="cart-tab-btn">♡ Wishlist (0)</button>
+      </div>
+      <div id="cart-drawer-body" class="cart-drawer-body"></div>
+    </aside>
+  `;
+  document.body.appendChild(overlay);
+
+  const close = () => overlay.classList.remove('active');
+  document.getElementById('cart-drawer-close').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.getElementById('drawer-tab-cart').addEventListener('click', () => {
+    activeDrawerTab = 'cart';
+    renderCartDrawerBody();
+  });
+  document.getElementById('drawer-tab-wish').addEventListener('click', () => {
+    activeDrawerTab = 'wish';
+    renderCartDrawerBody();
+  });
+  return overlay;
+}
+
+window.openCartDrawer = function(tab = 'cart') {
+  activeDrawerTab = tab === 'wish' ? 'wish' : 'cart';
+  const overlay = ensureCartDrawer();
+  const uidLabel = document.getElementById('cart-guest-uid-label');
+  if (uidLabel) uidLabel.innerText = `Session UID: ${getGuestUid()}`;
+  updateCartAndWishBadges();
+  renderCartDrawerBody();
+  overlay.classList.add('active');
+};
+
+function renderCartDrawerBody() {
+  const body = document.getElementById('cart-drawer-body');
+  if (!body) return;
+
+  document.getElementById('drawer-tab-cart')?.classList.toggle('active', activeDrawerTab === 'cart');
+  document.getElementById('drawer-tab-wish')?.classList.toggle('active', activeDrawerTab === 'wish');
+
+  if (activeDrawerTab === 'wish') {
+    const wish = getWishlist();
+    if (!wish.length) {
+      body.innerHTML = `<div class="cart-empty">No saved items yet.<br><small>Tap "♡ Save" on any product to bookmark it.</small></div>`;
+      return;
+    }
+    body.innerHTML = wish.map(w => `
+      <div class="cart-item-row">
+        <img src="${escapeHtml(w.image)}" alt="${escapeHtml(w.title)}" class="cart-item-img">
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:700; font-size:0.88rem; color:var(--text-main);">${escapeHtml(w.title)}</div>
+          <div style="font-size:0.82rem; font-weight:700; color:var(--primary); margin:3px 0;">${formatINR(w.price)}</div>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <button type="button" class="btn btn-primary cart-wish-move" data-id="${escapeHtml(w.id)}" style="padding:4px 10px; font-size:0.74rem;">🛒 Move to Cart</button>
+            <button type="button" class="btn btn-outline cart-wish-del" data-id="${escapeHtml(w.id)}" style="padding:4px 9px; font-size:0.74rem; color:var(--danger);">Remove</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    body.querySelectorAll('.cart-wish-move').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const list = getWishlist();
+        const found = list.find(x => x.id === id);
+        if (found) {
+          const cart = getCart();
+          const ex = cart.find(c => c.id === found.id);
+          if (ex) ex.qty += 1;
+          else cart.push({ id: found.id, title: found.title, brand: found.brand, price: found.price, image: found.image, qty: 1 });
+          saveCart(cart);
+        }
+        saveWishlist(list.filter(x => x.id !== id));
+        activeDrawerTab = 'cart';
+        renderCartDrawerBody();
+        showToast('Moved to cart!');
+      });
+    });
+    body.querySelectorAll('.cart-wish-del').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        saveWishlist(getWishlist().filter(x => x.id !== id));
+      });
+    });
+    return;
+  }
+
+  const cart = getCart();
+  if (!cart.length) {
+    body.innerHTML = `<div class="cart-empty">Your shopping bag is empty.<br><small>Browse laptops &amp; hardware and tap "Add to Cart".</small></div>`;
+    return;
+  }
+
+  const total = cart.reduce((s, i) => s + (Number(i.price) * (Number(i.qty) || 1)), 0);
+  const waMsg = encodeURIComponent(
+    `Hello CAMPOS TECHNOLOGIES!\nGuest UID: ${getGuestUid()}\nI would like to order:\n${buildCartSummaryText(cart)}\n\nEstimated Total: ${formatINR(total)}\nPlease confirm availability & pickup/delivery.`
+  );
+  const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${waMsg}`;
+
+  body.innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+      ${cart.map(c => `
+        <div class="cart-item-row">
+          <img src="${escapeHtml(c.image)}" alt="${escapeHtml(c.title)}" class="cart-item-img">
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:700; font-size:0.86rem; color:var(--text-main);">${escapeHtml(c.title)}</div>
+            <div style="font-size:0.82rem; font-weight:700; color:var(--primary); margin:2px 0;">${formatINR(c.price)} each</div>
+            <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+              <button type="button" class="cart-qty-btn" data-id="${escapeHtml(c.id)}" data-delta="-1">−</button>
+              <strong style="font-size:0.84rem; min-width:18px; text-align:center;">${c.qty}</strong>
+              <button type="button" class="cart-qty-btn" data-id="${escapeHtml(c.id)}" data-delta="1">+</button>
+              <button type="button" class="cart-remove-btn" data-id="${escapeHtml(c.id)}" style="margin-left:auto; font-size:0.74rem; color:var(--danger); background:none; border:none; cursor:pointer;">Remove</button>
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="cart-total-box">
+      <span>Estimated Total</span>
+      <strong>${formatINR(total)}</strong>
+    </div>
+
+    <form id="cart-checkout-form" style="display:flex; flex-direction:column; gap:10px; margin-top:14px;">
+      <input type="text" id="cart-cust-name" class="form-control" placeholder="Your Full Name *" required style="padding:10px 12px; font-size:0.86rem;">
+      <input type="tel" id="cart-cust-phone" class="form-control" placeholder="Mobile / WhatsApp Number *" required style="padding:10px 12px; font-size:0.86rem;">
+      <input type="text" id="cart-cust-address" class="form-control" placeholder="Pickup at Panaji OR Delivery City/PIN (Optional)" style="padding:10px 12px; font-size:0.86rem;">
+      <button type="submit" id="btn-cart-checkout" class="btn btn-primary" style="width:100%; padding:11px;">✅ Confirm Order Enquiry</button>
+      <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%; padding:10px; text-align:center; justify-content:center;">💬 Checkout via WhatsApp</a>
+    </form>
+  `;
+
+  body.querySelectorAll('.cart-qty-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id');
+      const delta = Number(btn.getAttribute('data-delta'));
+      const list = getCart();
+      const target = list.find(x => x.id === id);
+      if (!target) return;
+      target.qty = (Number(target.qty) || 1) + delta;
+      const next = target.qty <= 0 ? list.filter(x => x.id !== id) : list;
+      saveCart(next);
+    });
+  });
+
+  body.querySelectorAll('.cart-remove-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id');
+      saveCart(getCart().filter(x => x.id !== id));
+    });
+  });
+
+  document.getElementById('cart-checkout-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-cart-checkout');
+    if (btn) { btn.disabled = true; btn.innerText = 'Placing Order...'; }
+
+    const name = document.getElementById('cart-cust-name')?.value?.trim() || 'Website Customer';
+    const phone = document.getElementById('cart-cust-phone')?.value?.trim() || '';
+    const addr = document.getElementById('cart-cust-address')?.value?.trim() || 'Panaji Store Pickup / Goa';
+    const guestUid = getGuestUid();
+    const summaryTitles = cart.map(c => `${c.title} (x${c.qty})`).join(', ');
+    const fullDetails = `Guest UID: ${guestUid}\nItems:\n${buildCartSummaryText(cart)}\nTotal: ${formatINR(total)}\nDelivery/Pickup: ${addr}`;
+
+    const res = await submitEnquiry({
+      type: 'Product Order',
+      customerName: name,
+      phone,
+      laptopModel: `${summaryTitles} | ${formatINR(total)}`.slice(0, 180),
+      problemDescription: fullDetails,
+      guestUid,
+      cartItems: cart.map(c => ({ id: c.id, title: c.title, price: c.price, qty: c.qty })),
+      cartTotal: total
+    });
+
+    if (btn) { btn.disabled = false; btn.innerText = '✅ Confirm Order Enquiry'; }
+    if (!res.success) {
+      showToast('Could not submit online. Use WhatsApp Checkout below.', 'info');
+      return;
+    }
+
+    saveCart([]);
+    document.getElementById('campos-cart-overlay')?.classList.remove('active');
+    showToast(`Order Enquiry #${res.id.slice(0, 6).toUpperCase()} sent! Our team will contact you shortly.`);
+    if (confirm('Order received! Open WhatsApp now to share instant confirmation with Campos Technologies?')) {
+      window.open(waHref, '_blank');
+    }
+  });
+}
+
+function injectHeaderCartControls() {
+  if (document.getElementById('admin-main-panel')) return;
+  if (document.getElementById('btn-header-cart')) return;
+  getGuestUid();
+
+  const navActions = document.querySelector('.nav-actions');
+  if (navActions) {
+    const wishBtn = document.createElement('button');
+    wishBtn.type = 'button';
+    wishBtn.id = 'btn-header-wish';
+    wishBtn.className = 'cart-nav-btn';
+    wishBtn.setAttribute('aria-label', 'Open Wishlist');
+    wishBtn.innerHTML = `♡ <span id="campos-wish-badge">0</span>`;
+    wishBtn.addEventListener('click', () => window.openCartDrawer('wish'));
+
+    const cartBtn = document.createElement('button');
+    cartBtn.type = 'button';
+    cartBtn.id = 'btn-header-cart';
+    cartBtn.className = 'cart-nav-btn';
+    cartBtn.setAttribute('aria-label', 'Open Shopping Cart');
+    cartBtn.innerHTML = `🛒 <span id="campos-cart-badge">0</span>`;
+    cartBtn.addEventListener('click', () => window.openCartDrawer('cart'));
+
+    const toggle = navActions.querySelector('.menu-toggle');
+    if (toggle) {
+      navActions.insertBefore(wishBtn, toggle);
+      navActions.insertBefore(cartBtn, toggle);
+    } else {
+      navActions.appendChild(wishBtn);
+      navActions.appendChild(cartBtn);
+    }
+  }
+  updateCartAndWishBadges();
 }
 
 // Product Photo Gallery Lightbox Modal (Supports Multi-Photo Swipe/Click)
@@ -397,9 +793,13 @@ function ensureGalleryModal() {
           <span id="gallery-price" style="font-size: 1.4rem; font-weight: 800; color: var(--primary);"></span>
           <span id="gallery-specs" style="display: block; font-size: 0.78rem; color: var(--text-sub);"></span>
         </div>
-        <a id="gallery-wa-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 10px 20px;">
-          💬 Enquire on WhatsApp
-        </a>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="gallery-add-cart-btn" class="btn btn-outline" style="padding: 10px 14px;">🛒 Add to Cart</button>
+          <button type="button" id="gallery-buy-now-btn" class="btn btn-primary" style="padding: 10px 14px;">⚡ Buy Now</button>
+          <a id="gallery-wa-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 10px 16px;">
+            💬 WhatsApp
+          </a>
+        </div>
       </div>
     </div>
   `;
@@ -460,6 +860,21 @@ window.openProductGallery = function(productId) {
 
   const waBtn = document.getElementById('gallery-wa-btn');
   waBtn.href = createWhatsAppLink(item.title, item.price);
+
+  const addCartBtn = document.getElementById('gallery-add-cart-btn');
+  const buyNowBtn = document.getElementById('gallery-buy-now-btn');
+  const avail = item.status === 'available';
+  if (addCartBtn) {
+    addCartBtn.disabled = !avail;
+    addCartBtn.onclick = () => window.addToCart(item.id, false);
+  }
+  if (buyNowBtn) {
+    buyNowBtn.disabled = !avail;
+    buyNowBtn.onclick = () => {
+      overlay.classList.remove('active');
+      window.addToCart(item.id, true);
+    };
+  }
 
   const prevBtn = document.getElementById('gallery-prev-btn');
   const nextBtn = document.getElementById('gallery-next-btn');
@@ -528,6 +943,9 @@ export async function submitEnquiry(data) {
       createdAt: serverTimestamp(),
       status: "New"
     };
+    if (data?.guestUid) payload.guestUid = String(data.guestUid);
+    if (Array.isArray(data?.cartItems)) payload.cartItems = data.cartItems;
+    if (typeof data?.cartTotal === 'number') payload.cartTotal = data.cartTotal;
     const docRef = await addDoc(collection(db, "enquiries"), payload);
     return { success: true, id: docRef.id };
   } catch (err) {
@@ -557,6 +975,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Skip public catalog/form bindings when app.js is imported by Local Admin
   if (document.getElementById('admin-main-panel')) return;
+
+  injectHeaderCartControls();
 
   const productGrid = document.getElementById('featured-products-grid');
   if (productGrid) {
