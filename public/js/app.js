@@ -305,7 +305,7 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
     return;
   }
 
-  container.innerHTML = filtered.map(laptop => {
+  container.innerHTML = filtered.map((laptop, cardIdx) => {
     const isAvailable = laptop.status === 'available';
     const waLink = createWhatsAppLink(laptop.title || 'Product', Number(laptop.price) || 0);
     const photos = getProductPhotos(laptop);
@@ -329,7 +329,7 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
           <span class="stock-badge ${isAvailable ? 'badge-available' : 'badge-sold'}">
             ${stockText}
           </span>
-          <img src="${escapeHtml(coverImg)}" alt="${safeTitle} - Campos Technologies" width="480" height="358" loading="lazy" onerror="this.src='images/dell-latitude.webp'">
+          <img src="${escapeHtml(coverImg)}" alt="${safeTitle} - Campos Technologies" width="480" height="358" ${cardIdx === 0 ? '' : 'loading="lazy"'} onerror="this.src='images/dell-latitude.webp'">
           <span class="photo-count-badge">
             ${ICONS.camera} ${photos.length > 1 ? `${photos.length} Photos` : 'Gallery'}
           </span>

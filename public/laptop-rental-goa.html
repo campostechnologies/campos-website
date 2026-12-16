@@ -8,7 +8,9 @@
   <meta name="description" content="Affordable laptop rental in Panaji, Goa for events, students &amp; offices. Rent tested Dell, HP, ThinkPad &amp; Tiny PCs weekly or monthly.">
   <meta name="keywords" content="Laptop rental Goa, Rent laptop near me, Laptops on hire Panaji, Laptop on rent Panjim Goa, Monthly laptop rental Goa, Corporate laptop hire Goa, Tiny PC rental Goa">
   <meta name="robots" content="index, follow">
+  <meta name="revised" content="2026-12-16">
   <link rel="canonical" href="https://campostechnologies.com/laptop-rental-goa">
+  <link rel="alternate" type="text/plain" title="LLMs Information" href="/llms.txt">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Campos Technologies">
   <meta property="og:url" content="https://campostechnologies.com/laptop-rental-goa">
@@ -23,10 +25,7 @@
 
   <link rel="icon" type="image/png" href="images/logo.png">
   <link rel="preload" as="image" href="images/logo-128.webp" fetchpriority="high">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-latin.woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css?v=20261216">
 
   <script type="application/ld+json">
@@ -159,7 +158,7 @@
       <div class="services-grid">
         <div class="service-card">
           <div class="service-icon-box"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></div>
-          <h3>Corporate &amp; Event Bulk Hire</h3>
+          <h2>Corporate &amp; Event Bulk Hire</h2>
           <p>Matched fleet deployments (5 to 50+ units) for Goa conferences, training workshops, audits, and seasonal teams with rapid hardware replacement.</p>
         </div>
         <div class="service-card">
@@ -186,14 +185,14 @@
           <div class="info-item">
             <span class="info-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
             <div class="info-text">
-              <h5>Pickup &amp; Support Center</h5>
+              <h4>Pickup &amp; Support Center</h4>
               <p>F-43, 1st Floor, Alfran Plaza, M.G. Road, opposite Don Bosco High School, Panaji, Goa 403001</p>
             </div>
           </div>
           <div class="info-item">
             <span class="info-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
             <div class="info-text">
-              <h5>Direct Desk</h5>
+              <h4>Direct Desk</h4>
               <p>+91 91455 11772 / +91 86249 70855</p>
             </div>
           </div>
@@ -201,16 +200,16 @@
         <div class="enquiry-form-container">
           <form id="rental-booking-form">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div class="form-group"><label class="form-label" for="rental-name">Customer Name *</label><input type="text" id="rental-name" class="form-control" required></div>
-              <div class="form-group"><label class="form-label" for="rental-phone">Mobile Number *</label><input type="tel" id="rental-phone" class="form-control" required></div>
+              <div class="form-group"><label class="form-label" for="rental-name">Customer Name *</label><input type="text" id="rental-name" class="form-control" required aria-label="rental name"></div>
+              <div class="form-group"><label class="form-label" for="rental-phone">Mobile Number *</label><input type="tel" id="rental-phone" class="form-control" required aria-label="rental phone"></div>
             </div>
-            <div class="form-group"><label class="form-label" for="rental-device">Required Device *</label><input type="text" id="rental-device" class="form-control" placeholder="e.g. Core i5 Business Laptop / Tiny Desktop" required></div>
+            <div class="form-group"><label class="form-label" for="rental-device">Required Device *</label><input type="text" id="rental-device" class="form-control" placeholder="e.g. Core i5 Business Laptop / Tiny Desktop" required aria-label="input"></div>
             <div style="display:grid; grid-template-columns:1fr 0.7fr 1fr; gap:12px;">
-              <div class="form-group"><label class="form-label" for="rental-duration">Rental Duration *</label><select id="rental-duration" class="form-control"><option value="Daily / Event">Daily / Event</option><option value="Weekly">Weekly</option><option value="Monthly" selected>Monthly</option><option value="Long-Term (3+ Months)">Long-Term (3+ Months)</option></select></div>
-              <div class="form-group"><label class="form-label" for="rental-qty">Quantity *</label><input type="number" id="rental-qty" class="form-control" min="1" value="1" required></div>
-              <div class="form-group"><label class="form-label" for="rental-start">Start Date</label><input type="date" id="rental-start" class="form-control"></div>
+              <div class="form-group"><label class="form-label" for="rental-duration">Rental Duration *</label><select id="rental-duration" class="form-control" aria-label="rental duration"><option value="Daily / Event">Daily / Event</option><option value="Weekly">Weekly</option><option value="Monthly" selected>Monthly</option><option value="Long-Term (3+ Months)">Long-Term (3+ Months)</option></select></div>
+              <div class="form-group"><label class="form-label" for="rental-qty">Quantity *</label><input type="number" id="rental-qty" class="form-control" min="1" value="1" required aria-label="rental qty"></div>
+              <div class="form-group"><label class="form-label" for="rental-start">Start Date</label><input type="date" id="rental-start" class="form-control" aria-label="rental start"></div>
             </div>
-            <div class="form-group"><label class="form-label" for="rental-notes">Additional Requirements</label><textarea id="rental-notes" class="form-control" placeholder="RAM/SSD preference, software or delivery location in Goa..."></textarea></div>
+            <div class="form-group"><label class="form-label" for="rental-notes">Additional Requirements</label><textarea id="rental-notes" class="form-control" placeholder="RAM/SSD preference, software or delivery location in Goa..." aria-label="RAM/SSD preference, software or delivery location in Goa..."></textarea></div>
             <button type="submit" class="btn btn-primary" style="width: 100%; padding: 13px;">Submit Rental Enquiry</button>
           </form>
         </div>
@@ -232,7 +231,7 @@
       </div>
 
       <div class="footer-col">
-        <h4>Popular Goa Pages</h4>
+        <h3>Popular Goa Pages</h3>
         <ul class="footer-links">
           <li><a href="/laptop-rental-goa">Laptop Rental in Goa</a></li>
           <li><a href="/refurbished-laptops-goa">Refurbished Laptops in Goa</a></li>
@@ -243,7 +242,7 @@
       </div>
 
       <div class="footer-col">
-        <h4>Panaji Store</h4>
+        <h3>Panaji Store</h3>
         <p style="font-size: 0.84rem;"> F-43, 1st Floor, Alfran Plaza, M.G. Road, opposite Don Bosco High School, Near Municipal Market, Panaji, Goa 403001.<br>
           <strong>Phone:</strong> <a href="tel:+919145511772">+91 91455 11772</a> / <a href="tel:+918624970855">+91 86249 70855</a><br>
           <strong>Email:</strong> campostechgoa@gmail.com

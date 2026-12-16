@@ -116,7 +116,7 @@
         ]
       },
       {
-        "source": "images/**",
+        "source": "@(images|fonts)/**",
         "headers": [
           {
             "key": "Cache-Control",

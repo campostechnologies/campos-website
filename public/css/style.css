@@ -4,6 +4,23 @@
    Pure White (#FFFFFF), Light Grey (#F4F6F9), Charcoal (#202631), Silver (#C0C6D0)
    ========================================================================== */
 
+/* Self-Hosted Variable Fonts (Zero Render-Blocking Google Fonts Roundtrip + swap) */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('../fonts/inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('../fonts/jakarta-latin.woff2') format('woff2');
+}
+
 :root {
   --primary: #101d35;          /* Classic Navy Blue */
   --primary-hover: #0a1426;
@@ -30,8 +47,8 @@
   --text-muted: #202631;       /* Charcoal Body Text */
   --text-sub: #5a6577;         /* Muted Slate Secondary */
 
-  --whatsapp: #16a34a;
-  --whatsapp-hover: #15803d;
+  --whatsapp: #15803d;         /* WCAG AA >= 4.5:1 Contrast */
+  --whatsapp-hover: #14532d;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -384,7 +401,8 @@ svg.ui-ico {
   border-top: 1px solid var(--border);
 }
 
-.stat-item h3 {
+.stat-item h3,
+.stat-item .hero-stat-title {
   font-size: 1.35rem;
   font-weight: 800;
   color: var(--primary);
@@ -1070,7 +1088,8 @@ section {
   flex-shrink: 0;
 }
 
-.info-text h5 {
+.info-text h5,
+.info-text h4 {
   font-size: 0.92rem;
   color: var(--primary);
   margin-bottom: 2px;
@@ -1199,7 +1218,8 @@ textarea.form-control {
   margin-bottom: 42px;
 }
 
-.footer-col h4 {
+.footer-col h4,
+.footer-col h3 {
   font-size: 0.92rem;
   font-weight: 700;
   color: #ffffff;
