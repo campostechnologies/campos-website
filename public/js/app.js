@@ -152,6 +152,25 @@ export function formatINR(amount) {
   }).format(amount);
 }
 
+// Clean Monochrome Enterprise SVG Icons (Zero Cartoon Emojis)
+const SVG_ATTR = 'class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS = {
+  cpu: `<svg ${SVG_ATTR}><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>`,
+  ram: `<svg ${SVG_ATTR}><rect x="2" y="6" width="20" height="10" rx="2"/><path d="M6 16v2M10 16v2M14 16v2M18 16v2M6 10h2M11 10h2M16 10h2"/></svg>`,
+  ssd: `<svg ${SVG_ATTR}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>`,
+  display: `<svg ${SVG_ATTR}><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>`,
+  camera: `<svg ${SVG_ATTR}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+  eye: `<svg ${SVG_ATTR}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  cart: `<svg ${SVG_ATTR}><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>`,
+  heart: `<svg ${SVG_ATTR}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+  heartFilled: `<svg class="ui-ico" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+  chat: `<svg ${SVG_ATTR}><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+  search: `<svg ${SVG_ATTR}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>`,
+  compare: `<svg ${SVG_ATTR}><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>`,
+  check: `<svg ${SVG_ATTR}><polyline points="20 6 9 17 4 12"/></svg>`,
+  info: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>`
+};
+
 // Show Toast Notification
 export function showToast(message, type = 'success') {
   let toast = document.getElementById('global-toast');
@@ -161,7 +180,7 @@ export function showToast(message, type = 'success') {
     toast.className = 'toast-msg';
     document.body.appendChild(toast);
   }
-  toast.innerHTML = (type === 'success' ? '✅ ' : 'ℹ️ ') + message;
+  toast.innerHTML = (type === 'success' ? ICONS.check : ICONS.info) + `<span>${escapeHtml(message)}</span>`;
   toast.classList.add('show');
   setTimeout(() => {
     toast.classList.remove('show');
@@ -312,7 +331,7 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
           </span>
           <img src="${escapeHtml(coverImg)}" alt="${safeTitle} - Campos Technologies" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80'">
           <span class="photo-count-badge">
-            ${photos.length > 1 ? `📷 ${photos.length} Photos` : '🔍 View Photo'}
+            ${ICONS.camera} ${photos.length > 1 ? `${photos.length} Photos` : 'Gallery'}
           </span>
         </div>
         <div class="product-body">
@@ -321,35 +340,35 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
           
           <div class="product-specs">
             <div class="spec-item" title="Processor / Type">
-              <span class="spec-icon">⚡</span>
+              <span class="spec-icon">${ICONS.cpu}</span>
               <span>${escapeHtml((laptop.processor || '').split('(')[0] || laptop.category || '-')}</span>
             </div>
             <div class="spec-item" title="RAM / Memory">
-              <span class="spec-icon">💾</span>
+              <span class="spec-icon">${ICONS.ram}</span>
               <span>${escapeHtml(laptop.ram || '-')}</span>
             </div>
             <div class="spec-item" title="Storage">
-              <span class="spec-icon">💽</span>
+              <span class="spec-icon">${ICONS.ssd}</span>
               <span>${escapeHtml(laptop.storage || '-')}</span>
             </div>
             <div class="spec-item" title="Screen / Spec">
-              <span class="spec-icon">🖥️</span>
+              <span class="spec-icon">${ICONS.display}</span>
               <span>${escapeHtml(displayLabel)}</span>
             </div>
           </div>
 
-          <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 12px;">
+          <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 10px;">
             <div class="product-price" style="flex-direction: row; justify-content: space-between; align-items: baseline;">
               <span class="price-val">${formatINR(priceNum)}</span>
               ${discountPct > 0 ? `<span class="price-sub"><s>${formatINR(mrpNum)}</s> (${discountPct}% Off)</span>` : ''}
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
               <button type="button" onclick="window.openProductGallery('${safeId}')" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
-                👁️ View Details
+                ${ICONS.eye} View Details
               </button>
               ${isAvailable ? `
                 <a href="${waLink}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
-                  💬 Enquire
+                  ${ICONS.chat} Enquire
                 </a>
               ` : `
                 <button class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
@@ -357,18 +376,21 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
                 </button>
               `}
             </div>
-            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px;">
+            <div style="display: grid; grid-template-columns: 1fr auto auto; gap: 6px;">
               ${isAvailable ? `
                 <button type="button" onclick="window.addToCart('${safeId}', false)" class="btn btn-primary" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
-                  🛒 Add to Cart
+                  ${ICONS.cart} Add to Cart
                 </button>
               ` : `
                 <button type="button" class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
                   Out of Stock
                 </button>
               `}
-              <button type="button" onclick="window.toggleWishlist('${safeId}')" data-product-id="${safeId}" class="btn btn-outline btn-wish-toggle ${isInWishlist(laptop.id) ? 'saved' : ''}" style="padding: 8px 10px; font-size: 0.78rem; white-space: nowrap;">
-                ${isInWishlist(laptop.id) ? '❤️ Saved' : '♡ Save'}
+              <button type="button" onclick="window.toggleWishlist('${safeId}')" data-product-id="${safeId}" aria-label="Save to Wishlist" title="Save to Wishlist" class="btn btn-outline btn-wish-toggle ${isInWishlist(laptop.id) ? 'saved' : ''}" style="padding: 8px 10px; font-size: 0.78rem;">
+                ${isInWishlist(laptop.id) ? ICONS.heartFilled : ICONS.heart}
+              </button>
+              <button type="button" onclick="window.toggleCompare('${safeId}')" data-compare-id="${safeId}" aria-label="Compare Specifications" title="Compare Specifications" class="btn btn-outline btn-compare-toggle ${isInCompare(laptop.id) ? 'active' : ''}" style="padding: 8px 10px; font-size: 0.78rem;">
+                ${ICONS.compare}
               </button>
             </div>
           </div>
@@ -444,8 +466,97 @@ function refreshProductCardWishButtons() {
     const id = btn.getAttribute('data-product-id');
     const saved = isInWishlist(id);
     btn.classList.toggle('saved', saved);
-    btn.innerText = saved ? '❤️ Saved' : '♡ Save';
+    btn.innerHTML = saved ? ICONS.heartFilled : ICONS.heart;
   });
+}
+
+// Product Comparison Tool (Up to 3 items side-by-side)
+let compareIds = [];
+function isInCompare(id) { return compareIds.includes(id); }
+
+window.toggleCompare = function(productId) {
+  const idx = compareIds.indexOf(productId);
+  if (idx !== -1) {
+    compareIds.splice(idx, 1);
+  } else {
+    if (compareIds.length >= 3) {
+      showToast('Select up to 3 products to compare.', 'info');
+      return;
+    }
+    compareIds.push(productId);
+  }
+  document.querySelectorAll('.btn-compare-toggle').forEach(btn => {
+    btn.classList.toggle('active', isInCompare(btn.getAttribute('data-compare-id')));
+  });
+  renderCompareBar();
+};
+
+function renderCompareBar() {
+  let bar = document.getElementById('campos-compare-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'campos-compare-bar';
+    bar.className = 'compare-bar';
+    document.body.appendChild(bar);
+  }
+  if (compareIds.length === 0) {
+    bar.classList.remove('active');
+    return;
+  }
+  bar.classList.add('active');
+  bar.innerHTML = `
+    <span>${ICONS.compare} Compare (${compareIds.length}/3)</span>
+    <button type="button" id="btn-open-compare-modal" class="btn btn-primary" style="padding:5px 12px; font-size:0.76rem; border-radius:999px;">Compare Specs</button>
+    <button type="button" id="btn-clear-compare" style="background:none; border:none; color:#cbd5e1; cursor:pointer; font-size:0.78rem;">Clear</button>
+  `;
+  document.getElementById('btn-open-compare-modal').addEventListener('click', openCompareModal);
+  document.getElementById('btn-clear-compare').addEventListener('click', () => {
+    compareIds = [];
+    document.querySelectorAll('.btn-compare-toggle').forEach(btn => btn.classList.remove('active'));
+    renderCompareBar();
+  });
+}
+
+function openCompareModal() {
+  const items = compareIds.map(id => findCatalogProduct(id)).filter(Boolean);
+  if (items.length < 2) {
+    showToast('Select at least 2 products to compare specs.', 'info');
+    return;
+  }
+  let overlay = document.getElementById('campos-compare-modal');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'campos-compare-modal';
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-box" style="max-width: 820px;">
+        <button class="modal-close" id="compare-close-btn" aria-label="Close comparison">✕</button>
+        <h3 style="font-size: 1.25rem; color: var(--primary); margin-bottom: 6px;">Specification Comparison</h3>
+        <div id="compare-table-wrap" style="overflow-x: auto;"></div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    document.getElementById('compare-close-btn').addEventListener('click', () => overlay.classList.remove('active'));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('active'); });
+  }
+  const wrap = document.getElementById('compare-table-wrap');
+  const rows = [
+    ['Price', (p) => `<strong>${formatINR(Number(p.price) || 0)}</strong>`],
+    ['Brand', (p) => escapeHtml(p.brand || '-')],
+    ['Processor', (p) => escapeHtml(p.processor || '-')],
+    ['RAM', (p) => escapeHtml(p.ram || '-')],
+    ['Storage', (p) => escapeHtml(p.storage || '-')],
+    ['Display', (p) => escapeHtml(p.display || '-')],
+    ['Condition', (p) => escapeHtml(p.condition || '-')],
+    ['Warranty', (p) => escapeHtml(p.warranty || '-')]
+  ];
+  wrap.innerHTML = `
+    <table class="compare-table">
+      <thead><tr><th>Spec</th>${items.map(p => `<th>${escapeHtml(p.title)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([label, fn]) => `<tr><th>${label}</th>${items.map(p => `<td>${fn(p)}</td>`).join('')}</tbody>`).join('')}</tbody>
+    </table>
+  `;
+  overlay.classList.add('active');
 }
 
 window.addToCart = function(productId, openDrawer = false) {
@@ -513,8 +624,8 @@ function updateCartAndWishBadges() {
   const tabWishLabel = document.getElementById('drawer-tab-wish');
   if (cartBadge) cartBadge.innerText = String(cartCount);
   if (wishBadge) wishBadge.innerText = String(wishCount);
-  if (tabCartLabel) tabCartLabel.innerText = `🛒 Cart (${cartCount})`;
-  if (tabWishLabel) tabWishLabel.innerText = `♡ Wishlist (${wishCount})`;
+  if (tabCartLabel) tabCartLabel.innerHTML = `${ICONS.cart} Cart (${cartCount})`;
+  if (tabWishLabel) tabWishLabel.innerHTML = `${ICONS.heart} Wishlist (${wishCount})`;
 }
 
 function buildCartSummaryText(cart) {
@@ -538,8 +649,8 @@ function ensureCartDrawer() {
         <button type="button" id="cart-drawer-close" class="modal-close" style="position:static;" aria-label="Close bag">✕</button>
       </div>
       <div class="cart-drawer-tabs">
-        <button type="button" id="drawer-tab-cart" class="cart-tab-btn active">🛒 Cart (0)</button>
-        <button type="button" id="drawer-tab-wish" class="cart-tab-btn">♡ Wishlist (0)</button>
+        <button type="button" id="drawer-tab-cart" class="cart-tab-btn active">Cart (0)</button>
+        <button type="button" id="drawer-tab-wish" class="cart-tab-btn">Wishlist (0)</button>
       </div>
       <div id="cart-drawer-body" class="cart-drawer-body"></div>
     </aside>
@@ -580,7 +691,7 @@ function renderCartDrawerBody() {
   if (activeDrawerTab === 'wish') {
     const wish = getWishlist();
     if (!wish.length) {
-      body.innerHTML = `<div class="cart-empty">No saved items yet.<br><small>Tap "♡ Save" on any product to bookmark it.</small></div>`;
+      body.innerHTML = `<div class="cart-empty">No saved items yet.<br><small>Select the heart button on any product to bookmark it.</small></div>`;
       return;
     }
     body.innerHTML = wish.map(w => `
@@ -590,7 +701,7 @@ function renderCartDrawerBody() {
           <div style="font-weight:700; font-size:0.88rem; color:var(--text-main);">${escapeHtml(w.title)}</div>
           <div style="font-size:0.82rem; font-weight:700; color:var(--primary); margin:3px 0;">${formatINR(w.price)}</div>
           <div style="display:flex; gap:6px; margin-top:6px;">
-            <button type="button" class="btn btn-primary cart-wish-move" data-id="${escapeHtml(w.id)}" style="padding:4px 10px; font-size:0.74rem;">🛒 Move to Cart</button>
+            <button type="button" class="btn btn-primary cart-wish-move" data-id="${escapeHtml(w.id)}" style="padding:4px 10px; font-size:0.74rem;">Move to Cart</button>
             <button type="button" class="btn btn-outline cart-wish-del" data-id="${escapeHtml(w.id)}" style="padding:4px 9px; font-size:0.74rem; color:var(--danger);">Remove</button>
           </div>
         </div>
@@ -664,8 +775,8 @@ function renderCartDrawerBody() {
       <input type="text" id="cart-cust-name" class="form-control" placeholder="Your Full Name *" required style="padding:10px 12px; font-size:0.86rem;">
       <input type="tel" id="cart-cust-phone" class="form-control" placeholder="Mobile / WhatsApp Number *" required style="padding:10px 12px; font-size:0.86rem;">
       <input type="text" id="cart-cust-address" class="form-control" placeholder="Pickup at Panaji OR Delivery City/PIN (Optional)" style="padding:10px 12px; font-size:0.86rem;">
-      <button type="submit" id="btn-cart-checkout" class="btn btn-primary" style="width:100%; padding:11px;">✅ Confirm Order Enquiry</button>
-      <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%; padding:10px; text-align:center; justify-content:center;">💬 Checkout via WhatsApp</a>
+      <button type="submit" id="btn-cart-checkout" class="btn btn-primary" style="width:100%; padding:11px;">Confirm Order Enquiry</button>
+      <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%; padding:10px; text-align:center; justify-content:center;">${ICONS.chat} Checkout via WhatsApp</a>
     </form>
   `;
 
@@ -712,7 +823,7 @@ function renderCartDrawerBody() {
       cartTotal: total
     });
 
-    if (btn) { btn.disabled = false; btn.innerText = '✅ Confirm Order Enquiry'; }
+    if (btn) { btn.disabled = false; btn.innerText = 'Confirm Order Enquiry'; }
     if (!res.success) {
       showToast('Could not submit online. Use WhatsApp Checkout below.', 'info');
       return;
@@ -732,14 +843,26 @@ function injectHeaderCartControls() {
   if (document.getElementById('btn-header-cart')) return;
   getGuestUid();
 
+  // Upgrade floating WhatsApp pill from emoji to crisp SVG
+  document.querySelectorAll('.floating-whatsapp').forEach(el => {
+    el.innerHTML = `<svg class="ui-ico" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+  });
+
   const navActions = document.querySelector('.nav-actions');
   if (navActions) {
+    const searchBtn = document.createElement('a');
+    searchBtn.href = '/laptops#laptop-search-input';
+    searchBtn.className = 'cart-nav-btn';
+    searchBtn.setAttribute('aria-label', 'Search Products');
+    searchBtn.title = 'Search Products';
+    searchBtn.innerHTML = ICONS.search;
+
     const wishBtn = document.createElement('button');
     wishBtn.type = 'button';
     wishBtn.id = 'btn-header-wish';
     wishBtn.className = 'cart-nav-btn';
     wishBtn.setAttribute('aria-label', 'Open Wishlist');
-    wishBtn.innerHTML = `♡ <span id="campos-wish-badge">0</span>`;
+    wishBtn.innerHTML = `${ICONS.heart} <span id="campos-wish-badge" class="nav-badge-count">0</span>`;
     wishBtn.addEventListener('click', () => window.openCartDrawer('wish'));
 
     const cartBtn = document.createElement('button');
@@ -747,14 +870,16 @@ function injectHeaderCartControls() {
     cartBtn.id = 'btn-header-cart';
     cartBtn.className = 'cart-nav-btn';
     cartBtn.setAttribute('aria-label', 'Open Shopping Cart');
-    cartBtn.innerHTML = `🛒 <span id="campos-cart-badge">0</span>`;
+    cartBtn.innerHTML = `${ICONS.cart} <span id="campos-cart-badge" class="nav-badge-count">0</span>`;
     cartBtn.addEventListener('click', () => window.openCartDrawer('cart'));
 
     const toggle = navActions.querySelector('.menu-toggle');
     if (toggle) {
+      navActions.insertBefore(searchBtn, toggle);
       navActions.insertBefore(wishBtn, toggle);
       navActions.insertBefore(cartBtn, toggle);
     } else {
+      navActions.appendChild(searchBtn);
       navActions.appendChild(wishBtn);
       navActions.appendChild(cartBtn);
     }
@@ -794,10 +919,10 @@ function ensureGalleryModal() {
           <span id="gallery-specs" style="display: block; font-size: 0.78rem; color: var(--text-sub);"></span>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" id="gallery-add-cart-btn" class="btn btn-outline" style="padding: 10px 14px;">🛒 Add to Cart</button>
-          <button type="button" id="gallery-buy-now-btn" class="btn btn-primary" style="padding: 10px 14px;">⚡ Buy Now</button>
+          <button type="button" id="gallery-add-cart-btn" class="btn btn-outline" style="padding: 10px 14px;">${ICONS.cart} Add to Cart</button>
+          <button type="button" id="gallery-buy-now-btn" class="btn btn-primary" style="padding: 10px 14px;">Buy Now</button>
           <a id="gallery-wa-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 10px 16px;">
-            💬 WhatsApp
+            ${ICONS.chat} WhatsApp
           </a>
         </div>
       </div>
@@ -1052,6 +1177,46 @@ document.addEventListener('DOMContentLoaded', () => {
       if (confirm("Would you like to open WhatsApp now to speak with our technician directly?")) {
         window.open(createWhatsAppRepairLink(model, problem), '_blank');
       }
+    });
+  }
+
+  // Dedicated Rental Enquiry Form Handler (/laptop-rental-goa)
+  const rentalForm = document.getElementById('rental-booking-form');
+  if (rentalForm) {
+    rentalForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = rentalForm.querySelector('button[type="submit"]');
+      const origText = submitBtn ? submitBtn.innerText : 'Submit Rental Enquiry';
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = 'Submitting...'; }
+
+      const name = document.getElementById('rental-name')?.value?.trim() || 'Anonymous';
+      const phone = document.getElementById('rental-phone')?.value?.trim() || '';
+      const device = document.getElementById('rental-device')?.value?.trim() || 'Business Laptop';
+      const duration = document.getElementById('rental-duration')?.value?.trim() || 'Monthly';
+      const qty = document.getElementById('rental-qty')?.value?.trim() || '1';
+      const startDate = document.getElementById('rental-start')?.value?.trim() || 'Flexible';
+      const notes = document.getElementById('rental-notes')?.value?.trim() || 'None';
+
+      const summary = `${device} x${qty} (${duration})`;
+      const desc = `Duration: ${duration} | Qty: ${qty} | Start Date: ${startDate}\nRequirements: ${notes}`;
+
+      const res = await submitEnquiry({
+        type: 'Rental Enquiry',
+        customerName: name,
+        phone,
+        laptopModel: summary,
+        problemDescription: desc
+      });
+
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = origText; }
+      if (!res.success) {
+        showToast('Could not save online. Opening WhatsApp...', 'info');
+        window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hello CAMPOS TECHNOLOGIES! Rental Enquiry:\nName: ${name}\nDevice: ${summary}\nStart: ${startDate}\nNotes: ${notes}`)}`, '_blank');
+        return;
+      }
+
+      showToast('Rental enquiry submitted! Our team will contact you shortly.');
+      rentalForm.reset();
     });
   }
 });
