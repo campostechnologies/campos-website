@@ -26,7 +26,7 @@
   <link rel="icon" type="image/png" href="images/logo.png">
   <link rel="preload" as="image" href="images/logo-128.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-latin.woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=20261217">
+  <link rel="stylesheet" href="css/style.css?v=20261219">
 
   <!-- Structured Product Catalog Schema for Google SEO (Merchant + Rich Snippets Compliant) -->
   <script type="application/ld+json">
@@ -247,15 +247,16 @@
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Top Notification Bar -->
+  <div class="site-sticky-header">
   <div class="top-bar">
     <div class="top-bar-inner">
       <div class="top-bar-left">
-        <span class="top-badge">ALL INDIA DELIVERY</span>
-        <span> Triple-layer bubble wrap & courier tracking to any PIN code!</span>
+        <span class="top-badge">RELIABLE AFTER-SALES SUPPORT</span>
+        <span>40-Point Certified Stock • Tracked Courier Across India</span>
       </div>
       <div class="top-bar-right">
-        <span> Alfran Plaza, Panaji, Goa</span>
-        <span> <a href="tel:+919145511772">+91 91455 11772</a> / <a href="tel:+918624970855">+91 86249 70855</a></span>
+        <span><a href="tel:+919145511772">+91 91455 11772</a> / <a href="tel:+918624970855">+91 86249 70855</a></span>
+        <span><a href="mailto:campostechgoa@gmail.com">campostechgoa@gmail.com</a></span>
       </div>
     </div>
   </div>
@@ -273,54 +274,143 @@
 
       <nav class="nav-menu">
         <a href="/" class="nav-link">Home</a>
-        <a href="/laptops" class="nav-link active">Second-Hand Laptops</a>
-        <a href="/repair" class="nav-link">Chip-Level Repair</a>
-        <a href="/delivery" class="nav-link">All India Delivery</a>
+        <a href="/shop" class="nav-link active">Shop</a>
+        <a href="/laptops" class="nav-link">Laptops</a>
+        <a href="/shop?category=Desktops" class="nav-link">Desktops</a>
+        <a href="/repair" class="nav-link">Repair Services</a>
+        <a href="/laptop-rental-goa" class="nav-link">Rentals</a>
         <a href="/about" class="nav-link">About Us</a>
         <a href="/contact" class="nav-link">Contact</a>
       </nav>
 
       <div class="nav-actions">
-        <a href="https://wa.me/918624970855?text=Hi%20Campos%20Technologies,%20I%20am%20looking%20for%20a%20refurbished%20laptop" target="_blank" rel="noopener" class="btn btn-whatsapp">
-          <span></span> WhatsApp
-        </a>
         <button class="menu-toggle" aria-label="Toggle menu"><svg class="ui-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg><span class="sr-only">Toggle Navigation Menu</span></button>
       </div>
     </div>
   </header>
+  </div>
 
-  <!-- Page Header -->
-  <section id="main-content" style="padding: 45px 20px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border);">
-    <div class="section-container" style="text-align: center;">
-      <span class="section-badge">Live Real-Time Inventory</span>
-      <h1 class="section-title">Tested Refurbished &amp; Second-Hand Computers</h1>
-      <p class="section-subtitle" style="max-width: 650px; margin: 0 auto 25px;">High-reliability business-grade machines from corporate leasing. Every unit is checked in our Panaji lab for keyboard response, thermal stability, storage speed, and original components.
-      </p>
-
-      <!-- Search & Filters -->
-      <div style="max-width: 500px; margin: 0 auto 30px;">
-        <label for="laptop-search-input" class="sr-only">Search stock by model, processor, RAM, or brand</label>
-        <input type="text" id="laptop-search-input" aria-label="Search stock by model, processor, RAM, or brand" class="form-control" placeholder="Search model (e.g. Latitude 5430, EliteBook, ThinkPad)..." style="font-size: 1rem; padding: 14px 18px; border-radius: var(--radius-full);">
-      </div>
-
-      <div class="filter-tabs">
-        <button class="tab-btn active" data-filter="all">All Inventory</button>
-        <button class="tab-btn" data-filter="Dell">Dell Laptops</button>
-        <button class="tab-btn" data-filter="HP">HP Laptops</button>
-        <button class="tab-btn" data-filter="Lenovo">Lenovo ThinkPads</button>
-        <button class="tab-btn" data-filter="Tiny PCs">Tiny PCs</button>
-        <button class="tab-btn" data-filter="Printers">Printers</button>
-        <button class="tab-btn" data-filter="CCTV">CCTV</button>
-        <button class="tab-btn" data-filter="available">In Stock Only</button>
-      </div>
+  <!-- Shop Store Header Band -->
+  <section id="main-content" class="shop-header-band">
+    <div class="section-container">
+      <span class="section-badge">Live Firestore Inventory</span>
+      <h1 class="section-title" style="margin-bottom: 8px;">Shop Laptops, Desktops &amp; Hardware</h1>
+      <p class="section-subtitle" style="max-width: 720px; margin: 0;">Tested corporate machines, Tiny PCs, printers, and CCTV gear checked in our Panaji lab with 6 Months Replacement / 1 Month Testing Warranty.</p>
     </div>
   </section>
 
-  <!-- Laptop Catalogue Grid -->
-  <section style="padding-top: 10px;">
-    <div class="section-container">
-      <div class="product-grid" id="featured-products-grid">
-        <!-- Rendered dynamically by real-time listener in app.js -->
+  <!-- 2-Column Enterprise E-Commerce Catalogue -->
+  <section style="padding: 28px 20px 56px;">
+    <div class="shop-layout">
+      <!-- Left Faceted Filter Sidebar -->
+      <aside id="shop-sidebar" class="shop-sidebar" aria-label="Product Filters">
+        <div class="shop-sidebar-header">
+          <strong style="font-size: 0.96rem; color: var(--primary);">Filter Catalogue</strong>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" id="btn-clear-filters" style="border:none; background:none; color:var(--secondary); font-size:0.78rem; font-weight:700; cursor:pointer;">Clear All</button>
+            <button type="button" id="btn-close-mobile-filters" class="mobile-filter-btn btn btn-outline" style="padding:4px 10px; font-size:0.76rem;">Done</button>
+          </div>
+        </div>
+
+        <div class="shop-filter-group" style="padding-top:0;">
+          <label for="laptop-search-input" class="sr-only">Search products by model, processor, RAM, or brand</label>
+          <input type="text" id="laptop-search-input" aria-label="Search products" class="form-control" placeholder="Search products..." style="padding: 9px 12px; font-size: 0.84rem;">
+        </div>
+
+        <details class="shop-filter-group" open>
+          <summary>Price Range <span>▾</span></summary>
+          <div style="margin-top:10px;">
+            <label for="filter-price-slider" class="sr-only">Maximum price slider</label>
+            <input type="range" id="filter-price-slider" aria-label="Maximum price slider" min="10000" max="100000" step="2500" value="100000" style="width:100%; accent-color:var(--primary);">
+            <div class="shop-price-inputs">
+              <input type="number" id="filter-min-price" aria-label="Minimum price INR" placeholder="₹ Min" min="0" step="1000">
+              <span style="font-size:0.76rem; color:var(--text-sub);">to</span>
+              <input type="number" id="filter-max-price" aria-label="Maximum price INR" placeholder="₹ Max" min="0" step="1000">
+            </div>
+          </div>
+        </details>
+
+        <details class="shop-filter-group" open>
+          <summary>Category <span>▾</span></summary>
+          <div class="shop-filter-list">
+            <label class="shop-check-item"><input type="checkbox" name="filter-cat" value="Refurbished Laptops" aria-label="Category Refurbished Laptops"> Refurbished Laptops</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cat" value="Laptops" aria-label="Category Laptops"> Business &amp; New Laptops</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cat" value="Tiny PCs" aria-label="Category Mini and Tiny PCs"> Mini / Tiny PCs</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cat" value="Desktops" aria-label="Category Desktop Computers"> Desktops &amp; Gaming PCs</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cat" value="Printers" aria-label="Category Printers"> Printers</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cat" value="CCTV" aria-label="Category CCTV"> CCTV Hardware</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cat" value="Accessories" aria-label="Category Accessories"> Accessories</label>
+          </div>
+        </details>
+
+        <details class="shop-filter-group" open>
+          <summary>Brand <span>▾</span></summary>
+          <div class="shop-filter-list">
+            <label class="shop-check-item"><input type="checkbox" name="filter-brand" value="Dell" aria-label="Brand Dell"> Dell</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-brand" value="HP" aria-label="Brand HP"> HP</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-brand" value="Lenovo" aria-label="Brand Lenovo"> Lenovo</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-brand" value="Apple" aria-label="Brand Apple"> Apple</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-brand" value="Asus" aria-label="Brand Asus"> ASUS</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-brand" value="Acer" aria-label="Brand Acer"> Acer</label>
+          </div>
+        </details>
+
+        <details class="shop-filter-group">
+          <summary>Processor <span>▾</span></summary>
+          <div class="shop-filter-list">
+            <label class="shop-check-item"><input type="checkbox" name="filter-cpu" value="i3" aria-label="Processor Intel Core i3"> Intel Core i3</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cpu" value="i5" aria-label="Processor Intel Core i5"> Intel Core i5</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cpu" value="i7" aria-label="Processor Intel Core i7"> Intel Core i7</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-cpu" value="Ryzen" aria-label="Processor AMD Ryzen"> AMD Ryzen</label>
+          </div>
+        </details>
+
+        <details class="shop-filter-group">
+          <summary>RAM &amp; Storage <span>▾</span></summary>
+          <div class="shop-filter-list">
+            <label class="shop-check-item"><input type="checkbox" name="filter-ram" value="8" aria-label="RAM 8 GB"> 8 GB RAM</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-ram" value="16" aria-label="RAM 16 GB"> 16 GB RAM</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-ssd" value="256" aria-label="Storage 256 GB SSD"> 256 GB SSD</label>
+            <label class="shop-check-item"><input type="checkbox" name="filter-ssd" value="512" aria-label="Storage 512 GB SSD"> 512 GB NVMe SSD</label>
+          </div>
+        </details>
+
+        <div class="shop-filter-group">
+          <label class="shop-check-item" style="font-weight: 700; color: var(--primary);">
+            <input type="checkbox" id="filter-in-stock" aria-label="Show In Stock Only"> Show In-Stock Only
+          </label>
+        </div>
+      </aside>
+
+      <!-- Right Toolbar + Live Product Grid -->
+      <div class="shop-main">
+        <div class="shop-toolbar">
+          <div id="shop-product-count" style="font-size: 0.9rem; font-weight: 600; color: var(--text-sub);">Loading live stock...</div>
+          <div class="shop-toolbar-controls">
+            <button type="button" id="btn-mobile-filters" class="btn btn-outline mobile-filter-btn" style="padding: 7px 12px; font-size: 0.8rem;">Filters</button>
+            <label for="shop-sort-select" class="sr-only">Sort products</label>
+            <select id="shop-sort-select" aria-label="Sort products" class="shop-sort-select">
+              <option value="featured">Sort by: Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="discount">Highest Discount</option>
+            </select>
+            <div class="view-toggle-group" role="group" aria-label="Layout view switcher">
+              <button type="button" id="btn-view-grid" class="view-toggle-btn active" aria-label="Grid View" title="Grid View">
+                <svg class="ui-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              </button>
+              <button type="button" id="btn-view-list" class="view-toggle-btn" aria-label="List View" title="List View">
+                <svg class="ui-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="shop-active-chips" class="shop-active-chips"></div>
+
+        <div class="product-grid" id="featured-products-grid">
+          <!-- Rendered dynamically by real-time listener in app.js -->
+        </div>
       </div>
     </div>
   </section>
@@ -437,6 +527,6 @@
   </a>
 
   <!-- Real-Time Sync Script (Single Safe Controller via app.js) -->
-  <script type="module" src="js/app.js?v=20261211"></script>
+  <script type="module" src="js/app.js?v=20261219b"></script>
 </body>
 </html>

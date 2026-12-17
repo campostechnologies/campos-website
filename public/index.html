@@ -33,12 +33,12 @@
 
   <!-- Favicon & LCP / Self-Hosted Font Preloads -->
   <link rel="icon" type="image/png" href="images/logo.png">
-  <link rel="preload" as="image" href="images/dell-latitude.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="images/hero-banner.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="fonts/jakarta-latin.woff2" crossorigin>
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261217">
+  <link rel="stylesheet" href="css/style.css?v=20261219e">
 
   <!-- Structured Data: LocalBusiness for Google SEO -->
   <script type="application/ld+json">
@@ -332,77 +332,78 @@
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <!-- Top Enterprise Strip (Desktop Only — Address Placed Below in Store & Footer) -->
-  <div class="top-bar">
-    <div class="top-bar-inner">
-      <div class="top-bar-left">
-        <span class="top-badge">TECHNOLOGY. SERVICE. TRUST.</span>
-        <span>40-Point Certified Business Laptops &amp; Chip-Level Lab • Panaji, Goa</span>
-      </div>
-      <div class="top-bar-right">
-        <a href="tel:+919145511772">+91 91455 11772</a>
-        <a href="tel:+918624970855">+91 86249 70855</a>
-        <a href="mailto:campostechgoa@gmail.com">campostechgoa@gmail.com</a>
+  <!-- Combined Sticky Header (Top Bar + Navbar Pinned Together on Scroll) -->
+  <div class="site-sticky-header">
+    <div class="top-bar">
+      <div class="top-bar-inner">
+        <div class="top-bar-left">
+          <span class="top-badge">TECHNOLOGY. SERVICE. TRUST.</span>
+          <span>40-Point Certified Business Laptops &amp; Chip-Level Lab • Panaji, Goa</span>
+        </div>
+        <div class="top-bar-right">
+          <a href="tel:+919145511772">+91 91455 11772</a>
+          <a href="tel:+918624970855">+91 86249 70855</a>
+          <a href="mailto:campostechgoa@gmail.com">campostechgoa@gmail.com</a>
+        </div>
       </div>
     </div>
+
+    <header class="navbar">
+      <div class="nav-container">
+        <a href="/" class="brand-logo">
+          <img src="images/logo-128.webp" srcset="images/logo-128.webp 1x, images/logo.webp 2x" width="38" height="38" alt="Campos Technologies" class="brand-logo-img">
+          <div class="brand-text-block">
+            <span class="brand-name">CAMPOS</span>
+            <span class="brand-sub">TECHNOLOGIES</span>
+          </div>
+        </a>
+
+        <nav class="nav-menu">
+          <a href="/" class="nav-link active">Home</a>
+          <a href="/shop" class="nav-link">Shop</a>
+          <a href="/laptops" class="nav-link">Laptops</a>
+          <a href="/shop?category=Desktops" class="nav-link">Desktops</a>
+          <a href="/repair" class="nav-link">Repair Services</a>
+          <a href="/laptop-rental-goa" class="nav-link">Rentals</a>
+          <a href="/about" class="nav-link">About Us</a>
+          <a href="/contact" class="nav-link">Contact</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button class="menu-toggle" aria-label="Toggle menu">
+            <svg class="ui-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <span class="sr-only">Toggle Navigation Menu</span>
+          </button>
+        </div>
+      </div>
+    </header>
   </div>
 
-  <!-- Sticky Enterprise Navigation -->
-  <header class="navbar">
-    <div class="nav-container">
-      <a href="/" class="brand-logo">
-        <img src="images/logo-128.webp" srcset="images/logo-128.webp 1x, images/logo.webp 2x" width="38" height="38" alt="Campos Technologies" class="brand-logo-img">
-        <div class="brand-text-block">
-          <span class="brand-name">CAMPOS</span>
-          <span class="brand-sub">TECHNOLOGIES</span>
-        </div>
-      </a>
-
-      <nav class="nav-menu">
-        <a href="/" class="nav-link active">Home</a>
-        <a href="/laptops" class="nav-link">Shop Laptops</a>
-        <a href="/repair" class="nav-link">Repair Services</a>
-        <a href="/laptop-rental-goa" class="nav-link">Rentals</a>
-        <a href="/guides" class="nav-link">Guides</a>
-        <a href="/about" class="nav-link">About Us</a>
-        <a href="/contact" class="nav-link">Contact</a>
-      </nav>
-
-      <div class="nav-actions">
-        <a href="https://wa.me/918624970855?text=Hello%20CAMPOS%20TECHNOLOGIES,%20I%20would%20like%20to%20enquire%20about%20laptops%20or%20repair%20services." target="_blank" rel="noopener" class="btn btn-whatsapp">
-          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-          WhatsApp
-        </a>
-        <button class="menu-toggle" aria-label="Toggle menu">
-          <svg class="ui-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          <span class="sr-only">Toggle Navigation Menu</span>
-        </button>
-      </div>
+  <!-- Section A: Studio Hero Banner (Light-Scrim Photo + Live Google Rating Badge) -->
+  <section id="main-content" class="hero hero-studio">
+    <div class="hero-bg-media">
+      <img src="images/hero-banner.webp" srcset="images/hero-banner-800.webp 800w, images/hero-banner.webp 1600w" sizes="100vw" width="1600" height="900" fetchpriority="high" decoding="async" alt="Certified Business Laptops and Chip-Level Repair Studio at Campos Technologies Panaji Goa">
     </div>
-  </header>
+    <div class="hero-screen-glow" aria-hidden="true"></div>
+    <div class="hero-bg-scrim" aria-hidden="true"></div>
 
-  <!-- Section A: Studio Hero Banner -->
-  <section id="main-content" class="hero">
     <div class="hero-container">
       <div class="hero-content">
-        <a href="https://www.google.com/maps/place/Campos+Technologies/@15.4978397,73.822563,17z/data=!3m1!4b1!4m6!3m5!1s0x3bbfc1c25b1152f9:0x2c9e8491658ce5fd!8m2!3d15.4978397!4d73.822563!16s%2Fg%2F11rj60yzj5" target="_blank" rel="noopener" class="hero-badge">
-          <span class="badge-dot"></span>
-          Rated 4.7 / 5.0 on Google (63+ Reviews) • Panaji, Goa
-        </a>
         <h1 class="hero-title">
-          YOUR COMPLETE TECHNOLOGY PARTNER <span class="gradient-text">IN GOA.</span>
+          TRUSTED BUSINESS LAPTOPS. EXPERT CHIP-LEVEL REPAIRS. <span class="gradient-text">IN GOA.</span>
         </h1>
         <p class="hero-description">
-          Shop tested business laptops and desktops in Panaji. Get chip-level motherboard repairs, CCTV setup, and printer support with local warranty.
+          Certified business laptops, professional motherboard repairs, CCTV installations and IT support — all under one roof in Panaji, Goa.
         </p>
 
         <div class="hero-cta">
-          <a href="/laptops" class="btn btn-primary" style="padding: 13px 26px; font-size: 0.92rem;">
-            Explore Laptops
+          <a href="/shop" class="btn btn-primary" style="padding: 13px 26px; font-size: 0.92rem;">
+            Explore Laptops →
           </a>
-          <a href="/repair" class="btn btn-outline" style="padding: 13px 26px; font-size: 0.92rem;">
-            Our Repair Services
-          </a>
+          <button type="button" id="hero-book-service-btn" class="btn btn-outline" style="padding: 13px 26px; font-size: 0.92rem;">
+            <svg class="ui-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            Book a Repair
+          </button>
         </div>
 
         <div class="hero-stats">
@@ -420,21 +421,7 @@
           </div>
         </div>
       </div>
-
-      <div class="hero-visual">
-        <div class="hero-showcase">
-          <div class="hero-showcase-img-wrap">
-            <img src="images/dell-latitude.webp" srcset="images/dell-latitude-480.webp 480w, images/dell-latitude.webp 800w" sizes="(max-width: 768px) 100vw, 500px" width="800" height="597" fetchpriority="high" decoding="async" alt="Certified Business Refurbished Laptops at Campos Technologies Panaji Goa">
-          </div>
-          <div class="hero-showcase-caption">
-            <div>
-              <strong>Certified Business Hardware &amp; Micro-Soldering Lab</strong>
-              <span>Dell Latitude, HP EliteBook, ThinkPad &amp; Tiny PCs • Alfran Plaza</span>
-            </div>
-            <a href="/laptops" class="btn btn-navy" style="padding: 8px 14px; font-size: 0.78rem;">View Stock</a>
-          </div>
-        </div>
-      </div>
+      <div aria-hidden="true"></div>
     </div>
   </section>
 
@@ -448,42 +435,42 @@
       </div>
 
       <div class="category-grid">
-        <a href="/refurbished-laptops-goa" class="category-card">
+        <a href="/shop?category=Refurbished%20Laptops" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M2 20h20"/></svg></div>
           <h3>Refurbished Laptops</h3>
           <p>40-point certified Dell Latitude, HP EliteBook &amp; ThinkPad series.</p>
         </a>
-        <a href="/laptops" class="category-card">
+        <a href="/shop?category=Laptops" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg></div>
           <h3>New Laptops</h3>
           <p>Current-generation business and creator laptops sourced on order.</p>
         </a>
-        <a href="/laptops" class="category-card">
+        <a href="/shop?category=Desktops" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
           <h3>Desktop Computers</h3>
           <p>Reliable office workstations and commercial desktop systems.</p>
         </a>
-        <a href="/laptops" class="category-card">
+        <a href="/shop?category=Gaming%20PCs" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
           <h3>Gaming PCs</h3>
           <p>Custom high-airflow GPU rigs built for CAD, editing &amp; gaming.</p>
         </a>
-        <a href="/laptops" class="category-card">
+        <a href="/shop?category=Mini%20PCs" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></div>
           <h3>Mini PCs</h3>
           <p>Compact Dell OptiPlex &amp; Lenovo ThinkCentre Tiny desktops.</p>
         </a>
-        <a href="/printer-repair-service-goa" class="category-card">
+        <a href="/shop?category=Printers" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></div>
           <h3>Printers</h3>
           <p>Laser, Inkjet, Barcode &amp; Thermal POS printer sales and servicing.</p>
         </a>
-        <a href="/repair" class="category-card">
+        <a href="/shop?category=Projectors" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="16" cy="12" r="2"/></svg></div>
           <h3>Projectors</h3>
           <p>Office &amp; classroom projector sales, lamp support &amp; repair.</p>
         </a>
-        <a href="/laptops" class="category-card">
+        <a href="/shop?category=Accessories" class="category-card">
           <div class="category-icon"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="7" width="12" height="10" rx="2"/><path d="M9 7V4h6v3"/></svg></div>
           <h3>Laptop Accessories</h3>
           <p>OEM batteries, Type-C chargers, NVMe SSDs, DDR4/DDR5 RAM &amp; bags.</p>
@@ -513,110 +500,102 @@
       </div>
 
       <div class="product-grid" id="featured-products-grid">
-        <div class="product-card">
+        <article class="product-card">
           <div class="product-image-box">
-            <span class="brand-badge">Dell</span>
-            <span class="stock-badge badge-available">Available</span>
+            <span class="discount-pill">20% OFF</span>
+            <span class="stock-badge badge-available">In Stock</span>
             <img src="images/dell-tiny.webp" srcset="images/dell-tiny-480.webp 480w, images/dell-tiny.webp 800w" sizes="(max-width: 768px) 100vw, 320px" width="800" height="597" alt="Refurbished Dell OptiPlex Tiny PC Core i3 6th Gen - Campos Technologies Goa">
           </div>
           <div class="product-body">
+            <div class="product-brand-row"><span>DELL</span><span>Tiny PCs</span></div>
             <h3 class="product-title">Refurbished Dell OptiPlex Tiny PC</h3>
-            <span class="product-condition">Grade A+ Refurbished • 6 Months Replacement / 1 Month Testing</span>
-            <div class="product-specs">
-              <div class="spec-item"><span>Core i3 6th Gen</span></div>
-              <div class="spec-item"><span>8 GB RAM</span></div>
-              <div class="spec-item"><span>128 GB SSD</span></div>
-              <div class="spec-item"><span>Tiny Desktop</span></div>
+            <div class="product-price-row">
+              <span class="price-val">₹17,500</span>
+              <span class="price-mrp"><s>₹22,000</s></span>
             </div>
-            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 10px;">
-              <div class="product-price" style="flex-direction: row; justify-content: space-between; align-items: baseline;">
-                <span class="price-val">₹17,500</span>
-                <span class="price-sub"><s>₹22,000</s> (20% Off)</span>
-              </div>
-              <a href="/laptops" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Gallery</a>
+            <ul class="product-check-list">
+              <li><span>6 Months Replacement / 1 Month Testing Warranty</span></li>
+              <li><span>Core i3 6th Gen • 8 GB RAM • 128 GB SSD</span></li>
+            </ul>
+            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
+              <a href="/shop" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Buy</a>
             </div>
           </div>
-        </div>
+        </article>
 
-        <div class="product-card">
+        <article class="product-card">
           <div class="product-image-box">
-            <span class="brand-badge">Dell</span>
-            <span class="stock-badge badge-available">Available</span>
+            <span class="discount-pill">58% OFF</span>
+            <span class="stock-badge badge-available">In Stock</span>
             <img src="images/dell-latitude.webp" srcset="images/dell-latitude-480.webp 480w, images/dell-latitude.webp 800w" sizes="(max-width: 768px) 100vw, 320px" width="800" height="597" alt="Refurbished Dell Latitude 5430 Core i5 12th Gen - Campos Technologies Panaji" loading="lazy">
           </div>
           <div class="product-body">
+            <div class="product-brand-row"><span>DELL</span><span>Laptops</span></div>
             <h3 class="product-title">Dell Latitude 5430 (12th Gen)</h3>
-            <span class="product-condition">Grade A+ Refurbished • 3 Months Testing Warranty</span>
-            <div class="product-specs">
-              <div class="spec-item"><span>Core i5-1235U</span></div>
-              <div class="spec-item"><span>16 GB DDR4</span></div>
-              <div class="spec-item"><span>512 GB NVMe</span></div>
-              <div class="spec-item"><span>14.0" FHD</span></div>
+            <div class="product-price-row">
+              <span class="price-val">₹32,500</span>
+              <span class="price-mrp"><s>₹78,000</s></span>
             </div>
-            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 10px;">
-              <div class="product-price" style="flex-direction: row; justify-content: space-between; align-items: baseline;">
-                <span class="price-val">₹32,500</span>
-                <span class="price-sub"><s>₹78,000</s> (58% Off)</span>
-              </div>
-              <a href="/laptops" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Gallery</a>
+            <ul class="product-check-list">
+              <li><span>3 Months Testing Warranty</span></li>
+              <li><span>Core i5-1235U • 16 GB DDR4 • 512 GB NVMe</span></li>
+            </ul>
+            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
+              <a href="/shop" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Buy</a>
             </div>
           </div>
-        </div>
+        </article>
 
-        <div class="product-card">
+        <article class="product-card">
           <div class="product-image-box">
-            <span class="brand-badge">HP</span>
-            <span class="stock-badge badge-available">Available</span>
+            <span class="discount-pill">65% OFF</span>
+            <span class="stock-badge badge-available">In Stock</span>
             <img src="images/hp-elitebook.webp" srcset="images/hp-elitebook-480.webp 480w, images/hp-elitebook.webp 800w" sizes="(max-width: 768px) 100vw, 320px" width="800" height="597" alt="Refurbished HP EliteBook 840 G8 Core i5 11th Gen - Campos Technologies Goa" loading="lazy">
           </div>
           <div class="product-body">
+            <div class="product-brand-row"><span>HP</span><span>Laptops</span></div>
             <h3 class="product-title">HP EliteBook 840 G8 (11th Gen)</h3>
-            <span class="product-condition">Grade A+ Corporate • 3 Months Testing Warranty</span>
-            <div class="product-specs">
-              <div class="spec-item"><span>Core i5-1145G7</span></div>
-              <div class="spec-item"><span>16 GB DDR4</span></div>
-              <div class="spec-item"><span>256 GB NVMe</span></div>
-              <div class="spec-item"><span>14.0" FHD</span></div>
+            <div class="product-price-row">
+              <span class="price-val">₹29,500</span>
+              <span class="price-mrp"><s>₹85,000</s></span>
             </div>
-            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 10px;">
-              <div class="product-price" style="flex-direction: row; justify-content: space-between; align-items: baseline;">
-                <span class="price-val">₹29,500</span>
-                <span class="price-sub"><s>₹85,000</s> (65% Off)</span>
-              </div>
-              <a href="/laptops" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Gallery</a>
+            <ul class="product-check-list">
+              <li><span>3 Months Testing Warranty</span></li>
+              <li><span>Core i5-1145G7 • 16 GB DDR4 • 256 GB NVMe</span></li>
+            </ul>
+            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
+              <a href="/shop" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Buy</a>
             </div>
           </div>
-        </div>
+        </article>
 
-        <div class="product-card">
+        <article class="product-card">
           <div class="product-image-box">
-            <span class="brand-badge">Lenovo</span>
-            <span class="stock-badge badge-available">Available</span>
+            <span class="discount-pill">70% OFF</span>
+            <span class="stock-badge badge-available">In Stock</span>
             <img src="images/lenovo-thinkpad.webp" srcset="images/lenovo-thinkpad-480.webp 480w, images/lenovo-thinkpad.webp 800w" sizes="(max-width: 768px) 100vw, 320px" width="800" height="597" alt="Refurbished Lenovo ThinkPad T480 Core i5 - Campos Technologies Panaji Goa" loading="lazy">
           </div>
           <div class="product-body">
+            <div class="product-brand-row"><span>LENOVO</span><span>Laptops</span></div>
             <h3 class="product-title">Lenovo ThinkPad T480</h3>
-            <span class="product-condition">Tested Grade A • 1 Month Testing Warranty</span>
-            <div class="product-specs">
-              <div class="spec-item"><span>Core i5-8250U</span></div>
-              <div class="spec-item"><span>16 GB DDR4</span></div>
-              <div class="spec-item"><span>512 GB SSD</span></div>
-              <div class="spec-item"><span>14.0" IPS</span></div>
+            <div class="product-price-row">
+              <span class="price-val">₹19,500</span>
+              <span class="price-mrp"><s>₹65,000</s></span>
             </div>
-            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 10px;">
-              <div class="product-price" style="flex-direction: row; justify-content: space-between; align-items: baseline;">
-                <span class="price-val">₹19,500</span>
-                <span class="price-sub"><s>₹65,000</s> (70% Off)</span>
-              </div>
-              <a href="/laptops" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Gallery</a>
+            <ul class="product-check-list">
+              <li><span>1 Month Testing Warranty</span></li>
+              <li><span>Core i5-8250U • 16 GB DDR4 • 512 GB SSD</span></li>
+            </ul>
+            <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
+              <a href="/shop" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">View Details &amp; Buy</a>
             </div>
           </div>
-        </div>
+        </article>
       </div>
 
       <div style="text-align: center; margin-top: 36px;">
-        <a href="/laptops" class="btn btn-navy" style="padding: 12px 26px;">
-          View Full Product Catalogue →
+        <a href="/shop" class="btn btn-navy" style="padding: 12px 26px;">
+          Open Full Store &amp; Filters →
         </a>
       </div>
     </div>
@@ -767,13 +746,18 @@
         <span class="brand-chip">AMD</span>
       </div>
 
-      <div style="margin-top: 44px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 26px 28px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;">
-        <div>
-          <span style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--secondary);">Verified Customer Trust</span>
-          <h3 style="font-size: 1.35rem; color: var(--primary); margin: 4px 0;">4.7 / 5.0 Rated on Google (63+ Customer Reviews)</h3>
-          <p style="font-size: 0.88rem; color: var(--text-sub); margin: 0;">Read verified reviews directly on our official Google Business Profile in Panaji, Goa.</p>
+      <div id="reviews-section" style="margin-top: 44px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 26px 28px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;">
+          <div>
+            <span style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--secondary);">Verified Customer Trust</span>
+            <h3 id="google-reviews-heading" style="font-size: 1.35rem; color: var(--primary); margin: 4px 0;">4.7 / 5.0 Rated on Google (63+ Customer Reviews)</h3>
+            <p id="google-reviews-summary" style="font-size: 0.88rem; color: var(--text-sub); margin: 0;">Read verified reviews directly on our official Google Business Profile in Panaji, Goa.</p>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="https://www.google.com/maps/place/Campos+Technologies/@15.4978397,73.822563,17z/data=!3m1!4b1!4m6!3m5!1s0x3bbfc1c25b1152f9:0x2c9e8491658ce5fd!8m2!3d15.4978397!4d73.822563!16s%2Fg%2F11rj60yzj5" target="_blank" rel="noopener" class="btn btn-outline">Read Google Reviews →</a>
+          </div>
         </div>
-        <a href="https://www.google.com/maps/place/Campos+Technologies/@15.4978397,73.822563,17z/data=!3m1!4b1!4m6!3m5!1s0x3bbfc1c25b1152f9:0x2c9e8491658ce5fd!8m2!3d15.4978397!4d73.822563!16s%2Fg%2F11rj60yzj5" target="_blank" rel="noopener" class="btn btn-outline">Read Google Reviews →</a>
+        <div id="google-reviews-cards" class="g-reviews-live-grid" style="display: none;"></div>
       </div>
     </div>
   </section>
@@ -1041,6 +1025,6 @@
   </a>
 
   <!-- Application Logic -->
-  <script type="module" src="js/app.js?v=20261216"></script>
+  <script type="module" src="js/app.js?v=20261219c"></script>
 </body>
 </html>

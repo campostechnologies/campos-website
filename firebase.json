@@ -5,6 +5,10 @@
     "trailingSlash": false,
     "rewrites": [
       {
+        "source": "/shop",
+        "destination": "/laptops.html"
+      },
+      {
         "source": "/laptops",
         "destination": "/laptops.html"
       },

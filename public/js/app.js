@@ -168,6 +168,12 @@ const ICONS = {
   search: `<svg ${SVG_ATTR}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>`,
   compare: `<svg ${SVG_ATTR}><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>`,
   check: `<svg ${SVG_ATTR}><polyline points="20 6 9 17 4 12"/></svg>`,
+  checkCircle: `<svg ${SVG_ATTR}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+  user: `<svg ${SVG_ATTR}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+  grid: `<svg ${SVG_ATTR}><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`,
+  list: `<svg ${SVG_ATTR}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
+  sliders: `<svg ${SVG_ATTR}><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
+  truck: `<svg ${SVG_ATTR}><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
   info: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>`
 };
 
@@ -187,18 +193,18 @@ export function showToast(message, type = 'success') {
   }, 3500);
 }
 
-// Generate WhatsApp Enquiry Link
-export function createWhatsAppLink(laptopTitle, price) {
+// Generate WhatsApp Enquiry Link (PRD Section 9 Exact Format)
+export function createWhatsAppLink(laptopTitle, price, modelInfo = '') {
   const text = encodeURIComponent(
-    `Hello Campos Technologies! I am interested in buying: ${laptopTitle} (Price: ${formatINR(price)}). Is this laptop in stock? Please share delivery and payment details.`
+    `Hello CAMPOS TECHNOLOGIES,\n\nI am interested in:\n\nProduct Name: ${laptopTitle || 'Hardware'}\nModel: ${modelInfo || laptopTitle || 'Standard Spec'}\nPrice: ${formatINR(Number(price) || 0)}\n\nPlease share more details and availability.`
   );
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
 }
 
 // Generate WhatsApp Repair Link
-export function createWhatsAppRepairLink(laptopModel, problem) {
+export function createWhatsAppRepairLink(laptopModel, problem, serviceName = 'Chip-Level Laptop Repair') {
   const text = encodeURIComponent(
-    `Hello Campos Technologies! I need laptop repair service for: ${laptopModel}.\nProblem: ${problem}.\nPlease give me an estimate.`
+    `Hello CAMPOS TECHNOLOGIES,\n\nI need ${serviceName} service:\nDevice / Model: ${laptopModel}\nIssue: ${problem}\n\nPlease share estimate and turnaround time.`
   );
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
 }
@@ -271,35 +277,116 @@ function syncLiveProductJsonLd(products) {
   tag.textContent = JSON.stringify(schemaObj);
 }
 
-// Render Products Grid & Multi-Photo Gallery Support
+// Render Products Grid & Multi-Faceted Shop Filter Support
 let renderedCatalog = [];
+
+function normalizeText(v) {
+  return String(v || '').toLowerCase();
+}
+
+function matchFacetFilters(laptop, state) {
+  if (!state || typeof state === 'string') {
+    const f = (state || 'all').toLowerCase();
+    return f === 'all' ? true :
+      f === 'available' ? laptop.status === 'available' :
+      normalizeText(laptop.brand) === f || normalizeText(laptop.category) === f || normalizeText(laptop.title).includes(f);
+  }
+
+  const hay = `${laptop.title || ''} ${laptop.brand || ''} ${laptop.category || ''} ${laptop.processor || ''} ${laptop.ram || ''} ${laptop.storage || ''} ${laptop.display || ''} ${laptop.condition || ''} ${laptop.warranty || ''} ${laptop.description || ''}`.toLowerCase();
+  const priceNum = Number(laptop.price) || 0;
+
+  if (state.minPrice && priceNum < state.minPrice) return false;
+  if (state.maxPrice && priceNum > state.maxPrice) return false;
+  if (state.availableOnly && laptop.status !== 'available') return false;
+
+  if (state.categories?.size) {
+    const catOk = [...state.categories].some(cat => {
+      const c = cat.toLowerCase();
+      if (c === 'refurbished laptops' || c === 'business laptops') {
+        return normalizeText(laptop.category).includes('laptop') && normalizeText(laptop.condition).includes('refurb');
+      }
+      if (c === 'mini pcs' || c === 'tiny pcs') {
+        return normalizeText(laptop.category).includes('tiny') || normalizeText(laptop.category).includes('mini') || normalizeText(laptop.title).includes('tiny') || normalizeText(laptop.title).includes('optiplex');
+      }
+      return normalizeText(laptop.category).includes(c) || normalizeText(laptop.title).includes(c);
+    });
+    if (!catOk) return false;
+  }
+
+  if (state.brands?.size) {
+    const b = normalizeText(laptop.brand);
+    const t = normalizeText(laptop.title);
+    const brandOk = [...state.brands].some(br => b === br.toLowerCase() || t.includes(br.toLowerCase()));
+    if (!brandOk) return false;
+  }
+
+  if (state.processors?.size) {
+    const cpuOk = [...state.processors].some(cpu => hay.includes(cpu.toLowerCase()));
+    if (!cpuOk) return false;
+  }
+
+  if (state.rams?.size) {
+    const ramStr = normalizeText(laptop.ram);
+    const ramOk = [...state.rams].some(r => ramStr.includes(r.toLowerCase()));
+    if (!ramOk) return false;
+  }
+
+  if (state.ssds?.size) {
+    const ssdStr = normalizeText(laptop.storage);
+    const ssdOk = [...state.ssds].some(s => ssdStr.includes(s.toLowerCase()));
+    if (!ssdOk) return false;
+  }
+
+  return true;
+}
 
 export function renderProducts(laptops, containerId = 'featured-products-grid', activeFilter = 'all', searchTerm = '') {
   const container = document.getElementById(containerId);
   if (!container) return;
 
   renderedCatalog = laptops;
-  const q = (searchTerm || '').trim().toLowerCase();
+  const isStateObj = activeFilter && typeof activeFilter === 'object';
+  const q = ((isStateObj ? activeFilter.q : searchTerm) || '').trim().toLowerCase();
 
-  const filtered = laptops.filter(laptop => {
-    const f = (activeFilter || 'all').toLowerCase();
-    const matchesTab =
-      f === 'all' ? true :
-      f === 'available' ? laptop.status === 'available' :
-      (laptop.brand || '').toLowerCase() === f || (laptop.category || '').toLowerCase() === f;
-
-    if (!matchesTab) return false;
+  let filtered = laptops.filter(laptop => {
+    if (!matchFacetFilters(laptop, activeFilter)) return false;
     if (!q) return true;
-
-    const hay = `${laptop.title || ''} ${laptop.brand || ''} ${laptop.category || ''} ${laptop.processor || ''} ${laptop.ram || ''} ${laptop.storage || ''} ${laptop.condition || ''} ${laptop.warranty || ''} ${laptop.description || ''}`.toLowerCase();
+    const hay = `${laptop.title || ''} ${laptop.brand || ''} ${laptop.category || ''} ${laptop.processor || ''} ${laptop.ram || ''} ${laptop.storage || ''} ${laptop.display || ''} ${laptop.condition || ''} ${laptop.warranty || ''} ${laptop.description || ''}`.toLowerCase();
     return hay.includes(q);
   });
 
+  if (isStateObj) {
+    const sort = activeFilter.sortBy || 'featured';
+    filtered = [...filtered].sort((a, b) => {
+      if (sort === 'price-asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+      if (sort === 'price-desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+      if (sort === 'discount') {
+        const dA = (Number(a.mrp) || 0) - (Number(a.price) || 0);
+        const dB = (Number(b.mrp) || 0) - (Number(b.price) || 0);
+        return dB - dA;
+      }
+      if (a.status !== b.status) return a.status === 'available' ? -1 : 1;
+      return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+    });
+  }
+
+  const countEl = document.getElementById('shop-product-count');
+  if (countEl) {
+    countEl.innerText = `${filtered.length} product${filtered.length === 1 ? '' : 's'} found (Live Sync)`;
+  }
+
+  if (isStateObj && activeFilter.viewMode === 'list') {
+    container.classList.add('list-view');
+  } else {
+    container.classList.remove('list-view');
+  }
+
   if (filtered.length === 0) {
     container.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
-        <h3>No products found for this filter</h3>
-        <p>Please contact us directly on WhatsApp to check latest offline stock.</p>
+      <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: var(--bg-surface); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); color: var(--text-muted);">
+        <h3 style="margin-bottom:6px; color:var(--primary);">No products match your filters</h3>
+        <p style="margin-bottom:16px; color:var(--text-sub);">Clear some filters or message our Panaji store directly on WhatsApp for offline stock.</p>
+        <a href="https://wa.me/${WHATSAPP_NUMBER}?text=Hello%20CAMPOS%20TECHNOLOGIES,%20please%20share%20today's%20available%20stock." target="_blank" rel="noopener" class="btn btn-whatsapp">${ICONS.chat} Ask Offline Stock on WhatsApp</a>
       </div>
     `;
     return;
@@ -307,95 +394,88 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
 
   container.innerHTML = filtered.map((laptop, cardIdx) => {
     const isAvailable = laptop.status === 'available';
-    const waLink = createWhatsAppLink(laptop.title || 'Product', Number(laptop.price) || 0);
+    const modelLine = [laptop.processor, laptop.ram, laptop.storage].filter(Boolean).join(' / ');
+    const waLink = createWhatsAppLink(laptop.title || 'Product', Number(laptop.price) || 0, modelLine);
     const photos = getProductPhotos(laptop);
-    const coverImg = photos[0] || 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=600&auto=format&fit=crop&q=80';
+    const coverImg = photos[0] || 'images/dell-latitude.webp';
     const priceNum = Number(laptop.price) || 0;
     const mrpNum = Number(laptop.mrp) || 0;
     const discountPct = (mrpNum > priceNum && priceNum > 0) ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
-    const displayLabel = (laptop.display && laptop.display.trim() !== '.') ? laptop.display.split(' ')[0] : '-';
+    const displayLabel = (laptop.display && laptop.display.trim() !== '.') ? laptop.display.split(' ')[0] : 'Standard';
     const safeId = escapeHtml(laptop.id);
     const safeTitle = escapeHtml(laptop.title || 'Hardware');
     const safeBrand = escapeHtml(laptop.brand || laptop.category || 'Campos');
+    const warrantyText = escapeHtml(laptop.warranty || '6 Months Replacement / 1 Month Testing Warranty');
     const stockNum = Number(laptop.stockQty);
     const stockText = isAvailable
-      ? (Number.isFinite(stockNum) && stockNum > 1 ? `Available (${stockNum})` : 'Available')
+      ? (Number.isFinite(stockNum) && stockNum > 1 ? `In Stock (${stockNum})` : 'In Stock')
       : 'Sold Out';
 
     return `
-      <div class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${safeId}">
+      <article class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${safeId}">
         <div class="product-image-box" onclick="window.openProductGallery('${safeId}')">
-          <span class="brand-badge">${safeBrand}</span>
+          ${discountPct > 0 ? `<span class="discount-pill">${discountPct}% OFF</span>` : ''}
           <span class="stock-badge ${isAvailable ? 'badge-available' : 'badge-sold'}">
             ${stockText}
           </span>
           <img src="${escapeHtml(coverImg)}" alt="${safeTitle} - Campos Technologies" width="480" height="358" ${cardIdx === 0 ? '' : 'loading="lazy"'} onerror="this.src='images/dell-latitude.webp'">
           <span class="photo-count-badge">
-            ${ICONS.camera} ${photos.length > 1 ? `${photos.length} Photos` : 'Gallery'}
+            ${ICONS.camera} ${photos.length > 1 ? `${photos.length}` : 'View'}
           </span>
         </div>
         <div class="product-body">
+          <div class="product-brand-row">
+            <span>${safeBrand}</span>
+            <span>${escapeHtml(laptop.category || 'Laptops')}</span>
+          </div>
           <h3 class="product-title" style="cursor:pointer;" onclick="window.openProductGallery('${safeId}')">${safeTitle}</h3>
-          <span class="product-condition">${escapeHtml(laptop.condition || '')} ${laptop.warranty ? '• ' + escapeHtml(laptop.warranty) : ''}</span>
-          
-          <div class="product-specs">
-            <div class="spec-item" title="Processor / Type">
-              <span class="spec-icon">${ICONS.cpu}</span>
-              <span>${escapeHtml((laptop.processor || '').split('(')[0] || laptop.category || '-')}</span>
-            </div>
-            <div class="spec-item" title="RAM / Memory">
-              <span class="spec-icon">${ICONS.ram}</span>
-              <span>${escapeHtml(laptop.ram || '-')}</span>
-            </div>
-            <div class="spec-item" title="Storage">
-              <span class="spec-icon">${ICONS.ssd}</span>
-              <span>${escapeHtml(laptop.storage || '-')}</span>
-            </div>
-            <div class="spec-item" title="Screen / Spec">
-              <span class="spec-icon">${ICONS.display}</span>
-              <span>${escapeHtml(displayLabel)}</span>
-            </div>
+
+          <div class="product-price-row">
+            <span class="price-val">${formatINR(priceNum)}</span>
+            ${discountPct > 0 ? `<span class="price-mrp"><s>${formatINR(mrpNum)}</s></span>` : ''}
           </div>
 
-          <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 10px;">
-            <div class="product-price" style="flex-direction: row; justify-content: space-between; align-items: baseline;">
-              <span class="price-val">${formatINR(priceNum)}</span>
-              ${discountPct > 0 ? `<span class="price-sub"><s>${formatINR(mrpNum)}</s> (${discountPct}% Off)</span>` : ''}
+          <ul class="product-check-list">
+            <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${warrantyText}</span></li>
+            <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml((laptop.processor || '').split('(')[0] || '-')} • ${escapeHtml(laptop.ram || '-')} • ${escapeHtml(laptop.storage || '-')}</span></li>
+            <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml(laptop.condition || '40-Point Lab Tested')} (${escapeHtml(displayLabel)})</span></li>
+          </ul>
+
+          <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
+            <div style="display: grid; grid-template-columns: 1fr auto auto; gap: 6px;">
+              ${isAvailable ? `
+                <button type="button" onclick="window.addToCart('${safeId}', false)" class="btn btn-primary" style="padding: 9px 10px; font-size: 0.78rem; width: 100%;">
+                  ${ICONS.cart} Add to Cart
+                </button>
+              ` : `
+                <button type="button" class="btn btn-outline" disabled style="padding: 9px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
+                  Out of Stock
+                </button>
+              `}
+              <button type="button" onclick="window.toggleWishlist('${safeId}')" data-product-id="${safeId}" aria-label="Save to Wishlist" title="Save to Wishlist" class="btn btn-outline btn-wish-toggle ${isInWishlist(laptop.id) ? 'saved' : ''}" style="padding: 9px 10px; font-size: 0.78rem;">
+                ${isInWishlist(laptop.id) ? ICONS.heartFilled : ICONS.heart}
+              </button>
+              <button type="button" onclick="window.toggleCompare('${safeId}')" data-compare-id="${safeId}" aria-label="Compare Specifications" title="Compare Specifications" class="btn btn-outline btn-compare-toggle ${isInCompare(laptop.id) ? 'active' : ''}" style="padding: 9px 10px; font-size: 0.78rem;">
+                ${ICONS.compare}
+              </button>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-              <button type="button" onclick="window.openProductGallery('${safeId}')" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <button type="button" onclick="window.openProductGallery('${safeId}')" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.76rem; width: 100%;">
                 ${ICONS.eye} View Details
               </button>
               ${isAvailable ? `
-                <a href="${waLink}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
-                  ${ICONS.chat} Enquire
+                <a href="${waLink}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 8px 10px; font-size: 0.76rem; width: 100%;">
+                  ${ICONS.chat} WhatsApp
                 </a>
               ` : `
-                <button class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
+                <button type="button" class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.76rem; cursor: not-allowed; width: 100%;">
                   Sold Out
                 </button>
               `}
             </div>
-            <div style="display: grid; grid-template-columns: 1fr auto auto; gap: 6px;">
-              ${isAvailable ? `
-                <button type="button" onclick="window.addToCart('${safeId}', false)" class="btn btn-primary" style="padding: 8px 10px; font-size: 0.78rem; width: 100%;">
-                  ${ICONS.cart} Add to Cart
-                </button>
-              ` : `
-                <button type="button" class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
-                  Out of Stock
-                </button>
-              `}
-              <button type="button" onclick="window.toggleWishlist('${safeId}')" data-product-id="${safeId}" aria-label="Save to Wishlist" title="Save to Wishlist" class="btn btn-outline btn-wish-toggle ${isInWishlist(laptop.id) ? 'saved' : ''}" style="padding: 8px 10px; font-size: 0.78rem;">
-                ${isInWishlist(laptop.id) ? ICONS.heartFilled : ICONS.heart}
-              </button>
-              <button type="button" onclick="window.toggleCompare('${safeId}')" data-compare-id="${safeId}" aria-label="Compare Specifications" title="Compare Specifications" class="btn btn-outline btn-compare-toggle ${isInCompare(laptop.id) ? 'active' : ''}" style="padding: 8px 10px; font-size: 0.78rem;">
-                ${ICONS.compare}
-              </button>
-            </div>
           </div>
         </div>
-      </div>
+      </article>
     `;
   }).join('');
 
@@ -675,7 +755,7 @@ window.openCartDrawer = function(tab = 'cart') {
   activeDrawerTab = tab === 'wish' ? 'wish' : 'cart';
   const overlay = ensureCartDrawer();
   const uidLabel = document.getElementById('cart-guest-uid-label');
-  if (uidLabel) uidLabel.innerText = `Session UID: ${getGuestUid()}`;
+  if (uidLabel) uidLabel.style.display = 'none';
   updateCartAndWishBadges();
   renderCartDrawerBody();
   overlay.classList.add('active');
@@ -829,6 +909,14 @@ function renderCartDrawerBody() {
       return;
     }
 
+    if (window.__camposRecordOrder) {
+      window.__camposRecordOrder({
+        id: res.id,
+        type: 'Product Order',
+        summary: `${summaryTitles} (${formatINR(total)})`,
+        date: new Date().toLocaleDateString()
+      });
+    }
     saveCart([]);
     document.getElementById('campos-cart-overlay')?.classList.remove('active');
     showToast(`Order Enquiry #${res.id.slice(0, 6).toUpperCase()} sent! Our team will contact you shortly.`);
@@ -843,6 +931,18 @@ function injectHeaderCartControls() {
   if (document.getElementById('btn-header-cart')) return;
   getGuestUid();
 
+  const ordersKey = () => `campos_orders_${getGuestUid()}`;
+  function getGuestOrders() {
+    try {
+      const r = JSON.parse(safeGetStorage(ordersKey()) || '[]');
+      return Array.isArray(r) ? r : [];
+    } catch { return []; }
+  }
+  function recordGuestOrder(entry) {
+    const list = [entry, ...getGuestOrders()].slice(0, 15);
+    safeSetStorage(ordersKey(), JSON.stringify(list));
+  }
+
   // Upgrade floating WhatsApp pill from emoji to crisp SVG + accessible text
   document.querySelectorAll('.floating-whatsapp').forEach(el => {
     el.innerHTML = `<svg class="ui-ico" aria-hidden="true" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span class="sr-only">Chat with Campos Technologies on WhatsApp</span>`;
@@ -850,20 +950,33 @@ function injectHeaderCartControls() {
 
   const navActions = document.querySelector('.nav-actions');
   if (navActions) {
-    const searchBtn = document.createElement('a');
-    searchBtn.href = '/laptops#laptop-search-input';
-    searchBtn.className = 'cart-nav-btn';
-    searchBtn.setAttribute('aria-label', 'Search Products');
-    searchBtn.title = 'Search Products';
-    searchBtn.innerHTML = ICONS.search;
+    const searchForm = document.createElement('form');
+    searchForm.className = 'nav-search-form';
+    searchForm.setAttribute('role', 'search');
+    searchForm.innerHTML = `
+      <label for="nav-quick-search" class="sr-only">Search laptops, desktops, and accessories</label>
+      <input type="search" id="nav-quick-search" aria-label="Search products" placeholder="Search products..." autocomplete="off">
+      <button type="submit" aria-label="Submit product search">${ICONS.search}</button>
+    `;
+    searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('nav-quick-search')?.value?.trim() || '';
+      const shopSearch = document.getElementById('laptop-search-input');
+      if (shopSearch) {
+        shopSearch.value = q;
+        shopSearch.dispatchEvent(new Event('input'));
+        shopSearch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        window.location.href = q ? `/shop?q=${encodeURIComponent(q)}` : '/shop';
+      }
+    });
 
-    const wishBtn = document.createElement('button');
-    wishBtn.type = 'button';
-    wishBtn.id = 'btn-header-wish';
-    wishBtn.className = 'cart-nav-btn';
-    wishBtn.setAttribute('aria-label', 'Open Wishlist');
-    wishBtn.innerHTML = `${ICONS.heart} <span id="campos-wish-badge" class="nav-badge-count">0</span>`;
-    wishBtn.addEventListener('click', () => window.openCartDrawer('wish'));
+    const searchLinkMob = document.createElement('a');
+    searchLinkMob.href = '/shop#laptop-search-input';
+    searchLinkMob.className = 'cart-nav-btn nav-search-mob';
+    searchLinkMob.setAttribute('aria-label', 'Search Products');
+    searchLinkMob.title = 'Search Products';
+    searchLinkMob.innerHTML = ICONS.search;
 
     const cartBtn = document.createElement('button');
     cartBtn.type = 'button';
@@ -873,21 +986,71 @@ function injectHeaderCartControls() {
     cartBtn.innerHTML = `${ICONS.cart} <span id="campos-cart-badge" class="nav-badge-count">0</span>`;
     cartBtn.addEventListener('click', () => window.openCartDrawer('cart'));
 
+    const acctBtn = document.createElement('button');
+    acctBtn.type = 'button';
+    acctBtn.id = 'btn-header-account';
+    acctBtn.className = 'btn btn-navy nav-account-btn';
+    acctBtn.setAttribute('aria-label', 'Open Guest Account and Saved Orders');
+    acctBtn.innerHTML = `${ICONS.user} <span class="nav-account-label">My Account</span>`;
+    acctBtn.addEventListener('click', () => window.openGuestAccountModal());
+
     const toggle = navActions.querySelector('.menu-toggle');
-    if (toggle) {
-      navActions.insertBefore(searchBtn, toggle);
-      navActions.insertBefore(wishBtn, toggle);
-      navActions.insertBefore(cartBtn, toggle);
-    } else {
-      navActions.appendChild(searchBtn);
-      navActions.appendChild(wishBtn);
-      navActions.appendChild(cartBtn);
-    }
+    const nodes = [searchForm, searchLinkMob, cartBtn, acctBtn];
+    nodes.forEach(n => toggle ? navActions.insertBefore(n, toggle) : navActions.appendChild(n));
   }
+  window.__camposRecordOrder = recordGuestOrder;
+  window.__camposGetOrders = getGuestOrders;
   updateCartAndWishBadges();
 }
 
-// Product Photo Gallery Lightbox Modal (Supports Multi-Photo Swipe/Click)
+window.openGuestAccountModal = function() {
+  let overlay = document.getElementById('campos-account-modal');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'campos-account-modal';
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-box" style="max-width:560px;">
+        <button type="button" class="modal-close" id="acct-modal-close" aria-label="Close account modal">✕</button>
+        <h3 style="font-size:1.25rem; color:var(--primary); margin-bottom:12px;">My Account &amp; Enquiries</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+          <button type="button" id="acct-open-cart" class="btn btn-primary" style="padding:8px 14px; font-size:0.8rem;">${ICONS.cart} Open Cart</button>
+          <button type="button" id="acct-open-wish" class="btn btn-outline" style="padding:8px 14px; font-size:0.8rem;">${ICONS.heart} Saved Wishlist</button>
+          <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hello CAMPOS TECHNOLOGIES, I am following up on my order/enquiry.')}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding:8px 14px; font-size:0.8rem;">${ICONS.chat} Support</a>
+        </div>
+        <h4 style="font-size:0.92rem; color:var(--primary); margin-bottom:8px;">Recent Enquiries &amp; Orders (Saved Locally)</h4>
+        <div id="acct-orders-list" style="max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    document.getElementById('acct-modal-close').addEventListener('click', () => overlay.classList.remove('active'));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('active'); });
+    document.getElementById('acct-open-cart').addEventListener('click', () => {
+      overlay.classList.remove('active');
+      window.openCartDrawer('cart');
+    });
+    document.getElementById('acct-open-wish').addEventListener('click', () => {
+      overlay.classList.remove('active');
+      window.openCartDrawer('wish');
+    });
+  }
+  const uidTextEl = document.getElementById('acct-uid-text');
+  if (uidTextEl) uidTextEl.style.display = 'none';
+  const list = (window.__camposGetOrders ? window.__camposGetOrders() : []);
+  const box = document.getElementById('acct-orders-list');
+  box.innerHTML = list.length ? list.map(o => `
+    <div style="border:1px solid var(--border); background:var(--bg-surface); border-radius:var(--radius-sm); padding:10px 12px; font-size:0.82rem;">
+      <div style="display:flex; justify-content:space-between; font-weight:700; color:var(--primary); margin-bottom:3px;">
+        <span>${escapeHtml(o.type || 'Enquiry')} (#${escapeHtml((o.id || '').slice(0, 6).toUpperCase())})</span>
+        <span style="color:var(--secondary);">${escapeHtml(o.date || '')}</span>
+      </div>
+      <div style="color:var(--text-muted);">${escapeHtml(o.summary || '')}</div>
+    </div>
+  `).join('') : '<p style="font-size:0.84rem; color:var(--text-sub); padding:14px; background:var(--bg-surface); border-radius:var(--radius-sm);">No orders or repair enquiries submitted from this browser yet.</p>';
+  overlay.classList.add('active');
+};
+
+// Product Photo Gallery Lightbox + Full Product Details & Related Items (PRD Section 4)
 let galleryState = { images: [], idx: 0 };
 
 function ensureGalleryModal() {
@@ -898,33 +1061,43 @@ function ensureGalleryModal() {
   overlay.id = 'campos-gallery-modal';
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
-    <div class="modal-box">
+    <div class="modal-box" style="max-width:760px;">
       <button class="modal-close" aria-label="Close gallery" id="gallery-close-btn">✕</button>
-      <h3 id="gallery-title" style="font-size: 1.35rem; color: var(--text-main); margin-bottom: 4px; padding-right: 30px;"></h3>
-      <p id="gallery-subtitle" style="font-size: 0.85rem; color: var(--accent); font-weight: 700; margin-bottom: 14px;"></p>
+      <h3 id="gallery-title" style="font-size: 1.35rem; color: var(--primary); margin-bottom: 4px; padding-right: 30px;"></h3>
+      <p id="gallery-subtitle" style="font-size: 0.84rem; color: var(--secondary); font-weight: 700; margin-bottom: 14px;"></p>
 
       <div class="gallery-main-wrap">
         <img id="gallery-main-img" src="" alt="Product Photo">
-        <button class="gallery-nav-btn" id="gallery-prev-btn" style="left: 10px;">‹</button>
-        <button class="gallery-nav-btn" id="gallery-next-btn" style="right: 10px;">›</button>
+        <button class="gallery-nav-btn" id="gallery-prev-btn" style="left: 10px;" aria-label="Previous photo">‹</button>
+        <button class="gallery-nav-btn" id="gallery-next-btn" style="right: 10px;" aria-label="Next photo">›</button>
       </div>
 
       <div class="gallery-thumbs" id="gallery-thumbs"></div>
 
-      <p id="gallery-desc" style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;"></p>
+      <div id="gallery-spec-table" class="detail-spec-grid"></div>
+
+      <p id="gallery-desc" style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 10px; line-height: 1.55;"></p>
+      <div style="font-size: 0.82rem; color: var(--success); font-weight: 600; display:flex; align-items:center; gap:6px; margin-bottom: 14px;">
+        ${ICONS.truck} <span>Panaji Store Pickup (Alfran Plaza) or Tracked Insured Shipping Across India.</span>
+      </div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
         <div>
-          <span id="gallery-price" style="font-size: 1.4rem; font-weight: 800; color: var(--primary);"></span>
+          <span id="gallery-price" style="font-size: 1.45rem; font-weight: 800; color: var(--primary);"></span>
           <span id="gallery-specs" style="display: block; font-size: 0.78rem; color: var(--text-sub);"></span>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button type="button" id="gallery-add-cart-btn" class="btn btn-outline" style="padding: 10px 14px;">${ICONS.cart} Add to Cart</button>
           <button type="button" id="gallery-buy-now-btn" class="btn btn-primary" style="padding: 10px 14px;">Buy Now</button>
           <a id="gallery-wa-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 10px 16px;">
-            ${ICONS.chat} WhatsApp
+            ${ICONS.chat} WhatsApp Enquiry
           </a>
         </div>
+      </div>
+
+      <div id="gallery-related-wrap" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border);">
+        <h4 style="font-size:0.9rem; color:var(--primary); margin-bottom:10px;">Related Hardware in Stock</h4>
+        <div id="gallery-related" class="related-mini-grid"></div>
       </div>
     </div>
   `;
@@ -965,26 +1138,45 @@ function updateGallerySlide() {
 }
 
 window.openProductGallery = function(productId) {
-  const item = renderedCatalog.find(p => p.id === productId) || DEFAULT_LAPTOPS.find(p => p.id === productId);
+  const catalog = renderedCatalog.length ? renderedCatalog : DEFAULT_LAPTOPS;
+  const item = catalog.find(p => p.id === productId) || DEFAULT_LAPTOPS.find(p => p.id === productId);
   if (!item) return;
 
   const overlay = ensureGalleryModal();
   const photos = getProductPhotos(item);
-  galleryState = { images: photos, idx: 0 };
+  galleryState = { images: photos.length ? photos : ['images/dell-latitude.webp'], idx: 0 };
 
+  const warrantyStr = item.warranty || '6 Months Replacement Warranty / 1 Month Testing Warranty';
   document.getElementById('gallery-title').innerText = item.title || '';
-  document.getElementById('gallery-subtitle').innerText = `${item.condition || ''} ${item.warranty ? '• ' + item.warranty : ''}`;
-  document.getElementById('gallery-desc').innerText = item.description || 'Tested hardware in stock at Alfran Plaza, Panaji, Goa.';
+  document.getElementById('gallery-subtitle').innerText = `${item.condition || 'Grade A+ Refurbished'} • ${warrantyStr}`;
+  document.getElementById('gallery-desc').innerText = item.description || '40-point lab tested hardware in stock at Alfran Plaza, Panaji, Goa.';
   const priceNum = Number(item.price) || 0;
   const mrpNum = Number(item.mrp) || 0;
   const discountPct = (mrpNum > priceNum && priceNum > 0) ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0;
   document.getElementById('gallery-price').innerHTML = discountPct > 0
     ? `${formatINR(priceNum)} <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-sub); margin-left: 6px;"><s>${formatINR(mrpNum)}</s> (${discountPct}% Off)</span>`
     : formatINR(priceNum);
-  document.getElementById('gallery-specs').innerText = `${item.processor || ''} | ${item.ram || ''} | ${item.storage || ''} | ${item.display || ''}`;
+  document.getElementById('gallery-specs').innerText = `${item.status === 'available' ? 'In Stock (Ready for Pickup / Dispatch)' : 'Sold Out'}`;
+
+  const specGrid = document.getElementById('gallery-spec-table');
+  if (specGrid) {
+    const pairs = [
+      ['Brand', item.brand || 'Campos'],
+      ['Category', item.category || 'Laptops'],
+      ['Processor', item.processor || '-'],
+      ['RAM / Memory', item.ram || '-'],
+      ['Storage / SSD', item.storage || '-'],
+      ['Display', item.display || '-'],
+      ['Condition', item.condition || 'Grade A+'],
+      ['Warranty', warrantyStr]
+    ];
+    specGrid.innerHTML = pairs.map(([k, v]) => `
+      <div class="detail-spec-cell"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>
+    `).join('');
+  }
 
   const waBtn = document.getElementById('gallery-wa-btn');
-  waBtn.href = createWhatsAppLink(item.title, item.price);
+  waBtn.href = createWhatsAppLink(item.title, item.price, `${item.processor || ''} ${item.ram || ''} ${item.storage || ''}`.trim());
 
   const addCartBtn = document.getElementById('gallery-add-cart-btn');
   const buyNowBtn = document.getElementById('gallery-buy-now-btn');
@@ -1005,7 +1197,7 @@ window.openProductGallery = function(productId) {
   const nextBtn = document.getElementById('gallery-next-btn');
   const thumbsEl = document.getElementById('gallery-thumbs');
 
-  if (photos.length <= 1) {
+  if (galleryState.images.length <= 1) {
     prevBtn.style.display = 'none';
     nextBtn.style.display = 'none';
     thumbsEl.style.display = 'none';
@@ -1013,7 +1205,7 @@ window.openProductGallery = function(productId) {
     prevBtn.style.display = 'flex';
     nextBtn.style.display = 'flex';
     thumbsEl.style.display = 'flex';
-    thumbsEl.innerHTML = photos.map((src, i) => `
+    thumbsEl.innerHTML = galleryState.images.map((src, i) => `
       <div class="gallery-thumb-item ${i === 0 ? 'active' : ''}" data-idx="${i}">
         <img src="${escapeHtml(src)}" alt="Thumb ${i + 1}">
       </div>
@@ -1025,6 +1217,26 @@ window.openProductGallery = function(productId) {
         updateGallerySlide();
       });
     });
+  }
+
+  const relatedEl = document.getElementById('gallery-related');
+  if (relatedEl) {
+    const rel = catalog
+      .filter(p => p.id !== item.id && p.status === 'available')
+      .sort((a, b) => (a.brand === item.brand ? -1 : 1) - (b.brand === item.brand ? -1 : 1))
+      .slice(0, 3);
+    relatedEl.innerHTML = rel.map(r => {
+      const rImg = getProductPhotos(r)[0] || 'images/dell-latitude.webp';
+      return `
+        <button type="button" class="related-mini-card" onclick="window.openProductGallery('${escapeHtml(r.id)}')">
+          <img src="${escapeHtml(rImg)}" alt="${escapeHtml(r.title)}">
+          <div>
+            <strong>${escapeHtml(r.title)}</strong>
+            <span>${formatINR(Number(r.price) || 0)}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
   }
 
   updateGallerySlide();
@@ -1079,8 +1291,161 @@ export async function submitEnquiry(data) {
   }
 }
 
+window.openServicePickerModal = function() {
+  let overlay = document.getElementById('campos-service-picker-modal');
+  if (!overlay) {
+    const services = [
+      {
+        title: 'Refurbished Laptops & Tiny PCs',
+        sub: 'Tested stock • Goa & All-India Delivery',
+        icon: ICONS.display,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I am interested in Refurbished Laptops / Tiny PCs (All-India Shipping). Please share available models and prices.'
+      },
+      {
+        title: 'Laptop Repair (All Over India & Goa)',
+        sub: 'Chip-level motherboard, dead laptop & IC fix',
+        icon: ICONS.cpu,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I need Laptop / Chip-Level Motherboard Repair service (Goa Store / All-India Courier). Please share inspection and estimate details.'
+      },
+      {
+        title: 'CCTV Camera Repair',
+        sub: 'DVR/NVR, no-signal, HDD & wiring fix',
+        icon: ICONS.camera,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I need CCTV Camera / DVR / NVR Repair service. Please share technician availability and charges.'
+      },
+      {
+        title: 'New CCTV Installation',
+        sub: 'Home, shop, office & villa HD/IP setup',
+        icon: ICONS.checkCircle,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I need a New CCTV Camera Installation quote (Home / Office / Shop / Villa). Please share packages and site survey details.'
+      },
+      {
+        title: 'Printer Repair & Service',
+        sub: 'HP, Epson, Canon, Brother, Barcode & POS',
+        icon: ICONS.ram,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I need Printer Repair & Service (Laser / Inkjet / Thermal / Barcode). Please share service details.'
+      },
+      {
+        title: 'MacBook, Screen, Battery & SSD',
+        sub: 'Logic board, display, keyboard & upgrades',
+        icon: ICONS.ssd,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I need MacBook / Screen / Battery / Keyboard replacement or SSD & RAM upgrade. Please share pricing.'
+      },
+      {
+        title: 'Laptop & Desktop Rentals',
+        sub: 'Weekly & monthly business / student hire',
+        icon: ICONS.truck,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I want to enquire about Laptop / Desktop Rentals (short-term / monthly). Please share available plans.'
+      },
+      {
+        title: 'Desktop, Projector & Other IT Support',
+        sub: 'Data recovery, custom PCs & networking',
+        icon: ICONS.info,
+        msg: 'Hello CAMPOS TECHNOLOGIES, I need Desktop Repair / Projector Service / Data Recovery / IT Support. Please assist.'
+      }
+    ];
+
+    overlay = document.createElement('div');
+    overlay.id = 'campos-service-picker-modal';
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-box" style="max-width:680px;">
+        <button type="button" class="modal-close" id="service-picker-close" aria-label="Close service options">✕</button>
+        <h3 style="font-size:1.25rem; color:var(--primary); margin-bottom:4px; padding-right:30px;">Select a Service — Instant WhatsApp Support</h3>
+        <p style="font-size:0.84rem; color:var(--text-sub); margin-bottom:4px;">Choose what you need below to open WhatsApp directly with pre-filled details:</p>
+        <div class="service-picker-grid">
+          ${services.map(s => `
+            <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(s.msg)}" target="_blank" rel="noopener" class="service-picker-item">
+              <span class="service-picker-ico">${s.icon}</span>
+              <div>
+                <strong>${escapeHtml(s.title)}</strong>
+                <span>${escapeHtml(s.sub)}</span>
+              </div>
+            </a>
+          `).join('')}
+        </div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.8rem;">
+          <span style="color:var(--text-sub);">Prefer submitting an online repair form?</span>
+          <a href="#contact-form-section" id="service-picker-form-link" style="color:var(--secondary); font-weight:700; text-decoration:underline;">Fill Online Booking Form ↓</a>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    document.getElementById('service-picker-close').addEventListener('click', () => overlay.classList.remove('active'));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('active'); });
+    document.getElementById('service-picker-form-link').addEventListener('click', () => overlay.classList.remove('active'));
+  }
+  overlay.classList.add('active');
+};
+
+// Render Proportional SVG Golden Stars (Real Google Rating Logic — Zero Emojis)
+function renderGoogleStarsSvg(rating = 4.7, size = 14) {
+  const r = Math.max(0, Math.min(5, Number(rating) || 4.7));
+  let out = '';
+  for (let i = 1; i <= 5; i++) {
+    const fillPct = r >= i ? 100 : r > i - 1 ? Math.round((r - (i - 1)) * 100) : 0;
+    const gradId = `gstar-${Math.round(r * 10)}-${i}`;
+    if (fillPct === 100) {
+      out += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="#FBBF24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+    } else if (fillPct === 0) {
+      out += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="#E2E8F0" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+    } else {
+      out += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${gradId}"><stop offset="${fillPct}%" stop-color="#FBBF24"/><stop offset="${fillPct}%" stop-color="#E2E8F0"/></linearGradient></defs><polygon fill="url(#${gradId})" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+    }
+  }
+  return out;
+}
+
+// Live Google Reviews Hydration (/data/google-reviews.json synced from Real GBP API in Local Admin)
+async function initGoogleReviewsWidget() {
+  const heroStars = document.getElementById('hero-google-stars');
+  const heroText = document.getElementById('hero-google-rating-text');
+  const secHeading = document.getElementById('google-reviews-heading');
+  const secSummary = document.getElementById('google-reviews-summary');
+  const cardsBox = document.getElementById('google-reviews-cards');
+  if (!heroStars && !secHeading) return;
+
+  let data = { averageRating: 4.7, totalReviewCount: 63, location: 'Panaji, Goa', reviews: [] };
+  try {
+    const resp = await fetch(`/data/google-reviews.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (resp.ok) {
+      const parsed = await resp.json();
+      if (parsed && typeof parsed === 'object') data = { ...data, ...parsed };
+    }
+  } catch { /* keep verified fallback 4.7 / 63+ */ }
+
+  const rating = Number(data.averageRating) || 4.7;
+  const count = Number(data.totalReviewCount) || 63;
+  const loc = String(data.location || 'Panaji, Goa').toUpperCase();
+
+  if (heroText) heroText.innerText = `RATED ${rating.toFixed(1)} / 5.0 ON GOOGLE • ${loc}`;
+  if (heroStars) {
+    heroStars.innerHTML = renderGoogleStarsSvg(rating, 14);
+    heroStars.setAttribute('aria-label', `${rating.toFixed(1)} out of 5 stars from ${count}+ Google reviews`);
+  }
+  if (secHeading) secHeading.innerText = `${rating.toFixed(1)} / 5.0 Rated on Google (${count}+ Customer Reviews)`;
+
+  const realReviews = Array.isArray(data.reviews) ? data.reviews.filter(r => r && r.comment) : [];
+  if (cardsBox && realReviews.length > 0) {
+    if (secSummary) secSummary.innerText = `Live verified reviews synced from our official Google Business Profile in ${data.location || 'Panaji, Goa'}.`;
+    cardsBox.style.display = 'grid';
+    cardsBox.innerHTML = realReviews.slice(0, 6).map(r => `
+      <article class="g-review-card">
+        <div class="g-review-card-head">
+          <span class="g-review-author">${escapeHtml(r.author || 'Google Customer')}</span>
+          <span class="g-stars-row">${renderGoogleStarsSvg(r.rating || 5, 13)}</span>
+        </div>
+        ${r.date ? `<div class="g-review-date">${escapeHtml(r.date)} • Verified Google Review</div>` : ''}
+        <p class="g-review-comment">${escapeHtml(r.comment)}</p>
+      </article>
+    `).join('');
+  }
+}
+
 // Document Ready UI Handlers
 document.addEventListener('DOMContentLoaded', () => {
+  initGoogleReviewsWidget();
+  document.getElementById('hero-book-service-btn')?.addEventListener('click', () => window.openServicePickerModal());
   // Mobile Nav Toggle
   const toggleBtn = document.querySelector('.menu-toggle');
   const navMenu = document.querySelector('.nav-menu');
@@ -1105,30 +1470,179 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const productGrid = document.getElementById('featured-products-grid');
   if (productGrid) {
-    let currentFilter = 'all';
-    let currentSearch = '';
+    const params = new URLSearchParams(window.location.search);
+    const hasSidebar = Boolean(document.getElementById('shop-sidebar'));
     let cachedLaptops = DEFAULT_LAPTOPS;
 
-    listenToLaptops((liveLaptops) => {
-      cachedLaptops = liveLaptops;
-      renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
-    });
+    const filterState = {
+      q: params.get('q') || '',
+      minPrice: 0,
+      maxPrice: 200000,
+      categories: new Set(params.get('category') ? [params.get('category')] : []),
+      brands: new Set(params.get('brand') ? [params.get('brand')] : []),
+      processors: new Set(),
+      rams: new Set(),
+      ssds: new Set(),
+      availableOnly: false,
+      sortBy: 'featured',
+      viewMode: 'grid'
+    };
+    let legacyTabFilter = 'all';
+
+    const syncActiveChips = () => {
+      const chipsEl = document.getElementById('shop-active-chips');
+      if (!chipsEl) return;
+      const items = [];
+      if (filterState.q) items.push({ key: 'q', val: filterState.q, label: `Search: "${filterState.q}"` });
+      if (filterState.minPrice > 0) items.push({ key: 'minPrice', val: '', label: `Min ₹${filterState.minPrice}` });
+      if (filterState.maxPrice < 200000) items.push({ key: 'maxPrice', val: '', label: `Max ₹${filterState.maxPrice}` });
+      filterState.categories.forEach(v => items.push({ key: 'categories', val: v, label: v }));
+      filterState.brands.forEach(v => items.push({ key: 'brands', val: v, label: v }));
+      filterState.processors.forEach(v => items.push({ key: 'processors', val: v, label: v }));
+      filterState.rams.forEach(v => items.push({ key: 'rams', val: v, label: `${v} RAM` }));
+      filterState.ssds.forEach(v => items.push({ key: 'ssds', val: v, label: `${v} SSD` }));
+      if (filterState.availableOnly) items.push({ key: 'availableOnly', val: '', label: 'In Stock Only' });
+
+      chipsEl.innerHTML = items.map(c => `
+        <button type="button" class="filter-chip-btn" data-key="${escapeHtml(c.key)}" data-val="${escapeHtml(c.val)}">${escapeHtml(c.label)} ✕</button>
+      `).join('');
+
+      chipsEl.querySelectorAll('.filter-chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-key');
+          const v = btn.getAttribute('data-val');
+          if (k === 'q') { filterState.q = ''; const si = document.getElementById('laptop-search-input'); if (si) si.value = ''; }
+          else if (k === 'minPrice') { filterState.minPrice = 0; const el = document.getElementById('filter-min-price'); if (el) el.value = ''; }
+          else if (k === 'maxPrice') { filterState.maxPrice = 200000; const el = document.getElementById('filter-max-price'); if (el) el.value = ''; }
+          else if (k === 'availableOnly') { filterState.availableOnly = false; const el = document.getElementById('filter-in-stock'); if (el) el.checked = false; }
+          else if (filterState[k] instanceof Set) {
+            filterState[k].delete(v);
+            document.querySelectorAll(`input[value="${CSS.escape(v)}"]`).forEach(cb => { cb.checked = false; });
+          }
+          applyShopRender();
+        });
+      });
+    };
+
+    const applyShopRender = () => {
+      if (hasSidebar) {
+        renderProducts(cachedLaptops, 'featured-products-grid', filterState);
+        syncActiveChips();
+      } else {
+        renderProducts(cachedLaptops, 'featured-products-grid', legacyTabFilter, filterState.q);
+      }
+    };
 
     const searchInput = document.getElementById('laptop-search-input');
     if (searchInput) {
+      if (filterState.q) searchInput.value = filterState.q;
       searchInput.addEventListener('input', (e) => {
-        currentSearch = e.target.value;
-        renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+        filterState.q = e.target.value;
+        applyShopRender();
       });
     }
+
+    if (hasSidebar) {
+      const preCheck = (selector, set) => {
+        document.querySelectorAll(selector).forEach(cb => {
+          if (set.has(cb.value)) cb.checked = true;
+          cb.addEventListener('change', () => {
+            if (cb.checked) set.add(cb.value);
+            else set.delete(cb.value);
+            applyShopRender();
+          });
+        });
+      };
+      preCheck('input[name="filter-cat"]', filterState.categories);
+      preCheck('input[name="filter-brand"]', filterState.brands);
+      preCheck('input[name="filter-cpu"]', filterState.processors);
+      preCheck('input[name="filter-ram"]', filterState.rams);
+      preCheck('input[name="filter-ssd"]', filterState.ssds);
+
+      const minEl = document.getElementById('filter-min-price');
+      const maxEl = document.getElementById('filter-max-price');
+      const sliderEl = document.getElementById('filter-price-slider');
+      minEl?.addEventListener('input', () => { filterState.minPrice = Number(minEl.value) || 0; applyShopRender(); });
+      maxEl?.addEventListener('input', () => {
+        const val = Number(maxEl.value) || 200000;
+        filterState.maxPrice = val;
+        if (sliderEl) sliderEl.value = String(Math.min(100000, val));
+        applyShopRender();
+      });
+      sliderEl?.addEventListener('input', () => {
+        const val = Number(sliderEl.value) || 100000;
+        filterState.maxPrice = val >= 100000 ? 200000 : val;
+        if (maxEl) maxEl.value = val >= 100000 ? '' : String(val);
+        applyShopRender();
+      });
+
+      const inStockEl = document.getElementById('filter-in-stock');
+      inStockEl?.addEventListener('change', () => {
+        filterState.availableOnly = inStockEl.checked;
+        applyShopRender();
+      });
+
+      const sortEl = document.getElementById('shop-sort-select');
+      sortEl?.addEventListener('change', () => {
+        filterState.sortBy = sortEl.value;
+        applyShopRender();
+      });
+
+      const gridBtn = document.getElementById('btn-view-grid');
+      const listBtn = document.getElementById('btn-view-list');
+      gridBtn?.addEventListener('click', () => {
+        filterState.viewMode = 'grid';
+        gridBtn.classList.add('active');
+        listBtn?.classList.remove('active');
+        applyShopRender();
+      });
+      listBtn?.addEventListener('click', () => {
+        filterState.viewMode = 'list';
+        listBtn.classList.add('active');
+        gridBtn?.classList.remove('active');
+        applyShopRender();
+      });
+
+      document.getElementById('btn-clear-filters')?.addEventListener('click', () => {
+        filterState.q = '';
+        filterState.minPrice = 0;
+        filterState.maxPrice = 200000;
+        filterState.categories.clear();
+        filterState.brands.clear();
+        filterState.processors.clear();
+        filterState.rams.clear();
+        filterState.ssds.clear();
+        filterState.availableOnly = false;
+        if (searchInput) searchInput.value = '';
+        if (minEl) minEl.value = '';
+        if (maxEl) maxEl.value = '';
+        if (sliderEl) sliderEl.value = '100000';
+        if (inStockEl) inStockEl.checked = false;
+        document.querySelectorAll('#shop-sidebar input[type="checkbox"]').forEach(c => { c.checked = false; });
+        applyShopRender();
+      });
+
+      const sidebar = document.getElementById('shop-sidebar');
+      document.getElementById('btn-mobile-filters')?.addEventListener('click', () => {
+        sidebar?.classList.toggle('open');
+      });
+      document.getElementById('btn-close-mobile-filters')?.addEventListener('click', () => {
+        sidebar?.classList.remove('open');
+      });
+    }
+
+    listenToLaptops((liveLaptops) => {
+      cachedLaptops = liveLaptops;
+      applyShopRender();
+    });
 
     const filterBtns = document.querySelectorAll('.tab-btn');
     filterBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         filterBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        currentFilter = btn.getAttribute('data-filter') || 'all';
-        renderProducts(cachedLaptops, 'featured-products-grid', currentFilter, currentSearch);
+        legacyTabFilter = btn.getAttribute('data-filter') || 'all';
+        applyShopRender();
       });
     });
   }
@@ -1172,6 +1686,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       showToast("Enquiry submitted successfully! We will contact you shortly.");
+      if (window.__camposRecordOrder) {
+        window.__camposRecordOrder({
+          id: res.id,
+          type: 'Repair Booking',
+          summary: `${model} — ${problem.slice(0, 60)}`,
+          date: new Date().toLocaleDateString()
+        });
+      }
       repairForm.reset();
 
       if (confirm("Would you like to open WhatsApp now to speak with our technician directly?")) {
@@ -1216,6 +1738,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       showToast('Rental enquiry submitted! Our team will contact you shortly.');
+      if (window.__camposRecordOrder) {
+        window.__camposRecordOrder({
+          id: res.id,
+          type: 'Rental Enquiry',
+          summary: summary,
+          date: new Date().toLocaleDateString()
+        });
+      }
       rentalForm.reset();
     });
   }
