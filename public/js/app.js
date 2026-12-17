@@ -412,8 +412,8 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
       : 'Sold Out';
 
     return `
-      <article class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${safeId}">
-        <div class="product-image-box" onclick="window.openProductGallery('${safeId}')">
+      <article class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${safeId}" onclick="window.openProductGallery('${safeId}')" style="cursor:pointer;">
+        <div class="product-image-box">
           ${discountPct > 0 ? `<span class="discount-pill">${discountPct}% OFF</span>` : ''}
           <span class="stock-badge ${isAvailable ? 'badge-available' : 'badge-sold'}">
             ${stockText}
@@ -428,52 +428,18 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
             <span>${safeBrand}</span>
             <span>${escapeHtml(laptop.category || 'Laptops')}</span>
           </div>
-          <h3 class="product-title" style="cursor:pointer;" onclick="window.openProductGallery('${safeId}')">${safeTitle}</h3>
+          <h3 class="product-title">${safeTitle}</h3>
 
           <div class="product-price-row">
             <span class="price-val">${formatINR(priceNum)}</span>
             ${discountPct > 0 ? `<span class="price-mrp"><s>${formatINR(mrpNum)}</s></span>` : ''}
           </div>
 
-          <ul class="product-check-list">
+          <ul class="product-check-list" style="margin-bottom:0;">
             <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${warrantyText}</span></li>
             <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml((laptop.processor || '').split('(')[0] || '-')} • ${escapeHtml(laptop.ram || '-')} • ${escapeHtml(laptop.storage || '-')}</span></li>
             <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml(laptop.condition || '40-Point Lab Tested')} (${escapeHtml(displayLabel)})</span></li>
           </ul>
-
-          <div class="product-footer" style="flex-direction: column; align-items: stretch; gap: 8px;">
-            <div style="display: grid; grid-template-columns: 1fr auto auto; gap: 6px;">
-              ${isAvailable ? `
-                <button type="button" onclick="window.addToCart('${safeId}', false)" class="btn btn-primary" style="padding: 9px 10px; font-size: 0.78rem; width: 100%;">
-                  ${ICONS.cart} Add to Cart
-                </button>
-              ` : `
-                <button type="button" class="btn btn-outline" disabled style="padding: 9px 10px; font-size: 0.78rem; cursor: not-allowed; width: 100%;">
-                  Out of Stock
-                </button>
-              `}
-              <button type="button" onclick="window.toggleWishlist('${safeId}')" data-product-id="${safeId}" aria-label="Save to Wishlist" title="Save to Wishlist" class="btn btn-outline btn-wish-toggle ${isInWishlist(laptop.id) ? 'saved' : ''}" style="padding: 9px 10px; font-size: 0.78rem;">
-                ${isInWishlist(laptop.id) ? ICONS.heartFilled : ICONS.heart}
-              </button>
-              <button type="button" onclick="window.toggleCompare('${safeId}')" data-compare-id="${safeId}" aria-label="Compare Specifications" title="Compare Specifications" class="btn btn-outline btn-compare-toggle ${isInCompare(laptop.id) ? 'active' : ''}" style="padding: 9px 10px; font-size: 0.78rem;">
-                ${ICONS.compare}
-              </button>
-            </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-              <button type="button" onclick="window.openProductGallery('${safeId}')" class="btn btn-outline" style="padding: 8px 10px; font-size: 0.76rem; width: 100%;">
-                ${ICONS.eye} View Details
-              </button>
-              ${isAvailable ? `
-                <a href="${waLink}" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 8px 10px; font-size: 0.76rem; width: 100%;">
-                  ${ICONS.chat} WhatsApp
-                </a>
-              ` : `
-                <button type="button" class="btn btn-outline" disabled style="padding: 8px 10px; font-size: 0.76rem; cursor: not-allowed; width: 100%;">
-                  Sold Out
-                </button>
-              `}
-            </div>
-          </div>
         </div>
       </article>
     `;

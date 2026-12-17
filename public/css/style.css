@@ -2636,6 +2636,58 @@ textarea.form-control {
     font-size: 0.74rem;
     line-height: 1.35;
   }
+  .product-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .product-image-box {
+    height: 135px;
+  }
+  .discount-pill,
+  .stock-badge {
+    font-size: 0.58rem;
+    padding: 2px 6px;
+    top: 6px;
+  }
+  .discount-pill {
+    left: 6px;
+  }
+  .stock-badge {
+    right: 6px;
+  }
+  .photo-count-badge {
+    display: none;
+  }
+  .product-body {
+    padding: 10px;
+  }
+  .product-brand-row {
+    font-size: 0.62rem;
+    margin-bottom: 2px;
+  }
+  .product-title {
+    font-size: 0.84rem;
+    margin-bottom: 2px;
+  }
+  .product-price-row {
+    margin: 5px 0 7px;
+    gap: 5px;
+  }
+  .price-val {
+    font-size: 1rem;
+  }
+  .price-mrp {
+    font-size: 0.7rem;
+  }
+  .product-check-list {
+    font-size: 0.68rem;
+    gap: 3px;
+    margin-bottom: 0;
+  }
+  .product-check-list .chk-ico svg {
+    width: 11px;
+    height: 11px;
+  }
   .delivery-steps {
     grid-template-columns: repeat(2, 1fr);
     gap: 14px;
