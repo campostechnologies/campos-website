@@ -956,7 +956,7 @@ function injectHeaderCartControls() {
     acctBtn.type = 'button';
     acctBtn.id = 'btn-header-account';
     acctBtn.className = 'btn btn-navy nav-account-btn';
-    acctBtn.setAttribute('aria-label', 'Open Guest Account and Saved Orders');
+    acctBtn.setAttribute('aria-label', 'My Account — Guest Account and Saved Orders');
     acctBtn.innerHTML = `${ICONS.user} <span class="nav-account-label">My Account</span>`;
     acctBtn.addEventListener('click', () => window.openGuestAccountModal());
 
