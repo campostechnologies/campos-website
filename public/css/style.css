@@ -908,8 +908,9 @@ section {
 
 .product-image-box {
   position: relative;
-  height: 215px;
-  background: var(--bg-surface);
+  height: 225px;
+  padding: 28px 10px 10px;
+  background: #ffffff;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -921,7 +922,7 @@ section {
 .product-image-box img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   transition: transform 0.35s ease;
 }
 
@@ -2641,7 +2642,8 @@ textarea.form-control {
     gap: 10px;
   }
   .product-image-box {
-    height: 135px;
+    height: 155px;
+    padding: 24px 6px 6px;
   }
   .discount-pill,
   .stock-badge {

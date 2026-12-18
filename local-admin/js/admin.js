@@ -57,7 +57,7 @@ let editingProductId = null;
 let initialEnquiryLoad = true;
 let unsubProducts = null;
 let unsubEnquiries = null;
-const MAX_PRODUCT_PHOTOS = 5;
+const MAX_PRODUCT_PHOTOS = 10;
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -429,7 +429,7 @@ function renderAdminDashboardShell() {
             <div class="form-group"><label class="form-label" for="add-warranty">Warranty Terms</label><input type="text" id="add-warranty" class="form-control" value="6 Months Replacement Warranty / 1 Month Testing Warranty"></div>
           </div>
           <div class="form-group">
-            <label class="form-label">Product Photos (Max 5) *</label>
+            <label class="form-label">Product Photos (Max 10) *</label>
             <div style="border: 2px dashed var(--secondary); background: var(--bg-surface); border-radius: var(--radius-md); padding: 18px; text-align: center;">
               <input type="file" id="add-image-file" accept="image/*" multiple style="display: none;">
               <div style="display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;">
