@@ -411,6 +411,14 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
       ? (Number.isFinite(stockNum) && stockNum > 1 ? `In Stock (${stockNum})` : 'In Stock')
       : 'Sold Out';
 
+    const specSummary = [(laptop.processor || '').split('(')[0], laptop.ram, laptop.storage]
+      .map(s => String(s || '').trim())
+      .filter(s => s && !/^(-|n\/a|na|none)$/i.test(s))
+      .join(' • ') || '-';
+    const condLine = displayLabel && !/^(-|n\/a|na)$/i.test(String(displayLabel).trim())
+      ? `${laptop.condition || '40-Point Lab Tested'} (${displayLabel})`
+      : (laptop.condition || '40-Point Lab Tested');
+
     return `
       <article class="product-card ${isAvailable ? '' : 'sold-out'}" data-id="${safeId}" onclick="window.openProductGallery('${safeId}')" style="cursor:pointer;">
         <div class="product-image-box">
@@ -437,8 +445,8 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
 
           <ul class="product-check-list" style="margin-bottom:0;">
             <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${warrantyText}</span></li>
-            <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml((laptop.processor || '').split('(')[0] || '-')} • ${escapeHtml(laptop.ram || '-')} • ${escapeHtml(laptop.storage || '-')}</span></li>
-            <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml(laptop.condition || '40-Point Lab Tested')} (${escapeHtml(displayLabel)})</span></li>
+            <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml(specSummary)}</span></li>
+            <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml(condLine)}</span></li>
           </ul>
         </div>
       </article>
@@ -1126,13 +1134,19 @@ window.openProductGallery = function(productId) {
 
   const specGrid = document.getElementById('gallery-spec-table');
   if (specGrid) {
+    const cat = String(item.category || 'Laptops').toLowerCase();
+    const specLabels = cat === 'cctv'
+      ? ['Sensor / Resolution', 'Lens & Night Vision', 'Video Output', 'Model & Mount']
+      : cat === 'printers'
+        ? ['Printer Type', 'Functions / Speed', 'Connectivity', 'Model / Paper Size']
+        : ['Processor', 'RAM / Memory', 'Storage / SSD', 'Display'];
     const pairs = [
       ['Brand', item.brand || 'Campos'],
       ['Category', item.category || 'Laptops'],
-      ['Processor', item.processor || '-'],
-      ['RAM / Memory', item.ram || '-'],
-      ['Storage / SSD', item.storage || '-'],
-      ['Display', item.display || '-'],
+      [specLabels[0], item.processor || '-'],
+      [specLabels[1], item.ram || '-'],
+      [specLabels[2], item.storage || '-'],
+      [specLabels[3], item.display || '-'],
       ['Condition', item.condition || 'Grade A+'],
       ['Warranty', warrantyStr]
     ];

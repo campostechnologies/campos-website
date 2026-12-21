@@ -408,15 +408,15 @@ function renderAdminDashboardShell() {
           <div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px;">
             <div class="form-group"><label class="form-label" for="add-title">Product Model Name *</label><input type="text" id="add-title" class="form-control" required></div>
             <div class="form-group"><label class="form-label" for="add-category">Category *</label><select id="add-category" class="form-control" required>${PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select></div>
-            <div class="form-group"><label class="form-label" for="add-brand">Brand *</label><select id="add-brand" class="form-control" required><option value="Dell">Dell</option><option value="HP">HP</option><option value="Lenovo">Lenovo</option><option value="Apple">Apple</option><option value="Asus">Asus</option><option value="Acer">Acer</option><option value="Other">Other</option></select></div>
+            <div class="form-group"><label class="form-label" for="add-brand">Brand *</label><select id="add-brand" class="form-control" required><option value="Dell">Dell</option><option value="HP">HP</option><option value="Lenovo">Lenovo</option><option value="Apple">Apple</option><option value="Asus">Asus</option><option value="Acer">Acer</option><option value="CP PLUS">CP PLUS</option><option value="Hikvision">Hikvision</option><option value="Dahua">Dahua</option><option value="TP-Link">TP-Link</option><option value="Epson">Epson</option><option value="Canon">Canon</option><option value="Brother">Brother</option><option value="MSI">MSI</option><option value="Samsung">Samsung</option><option value="Logitech">Logitech</option><option value="Other">Other</option></select></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-            <div class="form-group"><label class="form-label" for="add-processor">Processor (CPU) / Key Spec</label><input type="text" id="add-processor" class="form-control"></div>
-            <div class="form-group"><label class="form-label" for="add-ram">RAM Memory</label><input type="text" id="add-ram" class="form-control"></div>
+            <div class="form-group"><label id="lbl-add-processor" class="form-label" for="add-processor">Processor (CPU) / Key Spec</label><input type="text" id="add-processor" class="form-control"></div>
+            <div class="form-group"><label id="lbl-add-ram" class="form-label" for="add-ram">RAM Memory</label><input type="text" id="add-ram" class="form-control"></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-            <div class="form-group"><label class="form-label" for="add-storage">Storage SSD/HDD</label><input type="text" id="add-storage" class="form-control"></div>
-            <div class="form-group"><label class="form-label" for="add-display">Display Size &amp; Type</label><input type="text" id="add-display" class="form-control"></div>
+            <div class="form-group"><label id="lbl-add-storage" class="form-label" for="add-storage">Storage SSD/HDD</label><input type="text" id="add-storage" class="form-control"></div>
+            <div class="form-group"><label id="lbl-add-display" class="form-label" for="add-display">Display Size &amp; Type</label><input type="text" id="add-display" class="form-control"></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr 0.8fr 1fr; gap: 16px;">
             <div class="form-group"><label class="form-label" for="add-price">Selling Price (₹) *</label><input type="number" id="add-price" class="form-control" required></div>
@@ -492,9 +492,46 @@ function renderAdminDashboardShell() {
   document.getElementById('add-laptop-form')?.addEventListener('submit', handleAddLaptop);
   document.getElementById('btn-seed-defaults')?.addEventListener('click', seedDefaultProducts);
   setupPhotoUpload();
+  document.getElementById('add-category')?.addEventListener('change', (e) => updateProductSpecLabels(e.target.value));
   document.getElementById('btn-cancel-edit')?.addEventListener('click', () => {
     resetFormToAddMode();
     switchAdminTab('products');
+  });
+}
+
+function updateProductSpecLabels(category) {
+  const presets = {
+    CCTV: [
+      ['Camera Sensor & Resolution', 'e.g. 2.4MP PS CMOS Full HD (1920x1080)'],
+      ['Lens & Night Vision', 'e.g. 3.6mm Fixed Lens • 30m Smart IR'],
+      ['Video Output / Channels', 'e.g. CVI / TVI / AHD / CVBS (or 4/8 Ch)'],
+      ['Model No. & Mount / Power', 'e.g. CP-URC-DC24PL3C • Dome 12V DC']
+    ],
+    Printers: [
+      ['Printer Type & Technology', 'e.g. Color InkTank / Mono Laser'],
+      ['Functions & Print Speed', 'e.g. Print, Scan, Copy • 20 ppm'],
+      ['Connectivity', 'e.g. USB 2.0, Wi-Fi, Ethernet'],
+      ['Model No. & Paper Size', 'e.g. Epson L3250 • A4 / Legal']
+    ],
+    Accessories: [
+      ['Model / Key Specification', 'e.g. 65W Type-C / NVMe Gen4'],
+      ['Compatibility', 'e.g. Dell / HP / Lenovo / Universal'],
+      ['Capacity / Output', 'e.g. 19.5V 3.34A / 512 GB'],
+      ['Build / Connector Type', 'e.g. Original OEM • 4.5mm Pin']
+    ]
+  };
+  const cfg = presets[category] || [
+    ['Processor (CPU) / Key Spec', 'e.g. Intel Core i5-1135G7 (11th Gen)'],
+    ['RAM Memory', 'e.g. 16 GB DDR4'],
+    ['Storage SSD/HDD', 'e.g. 256 GB NVMe SSD'],
+    ['Display Size & Type', 'e.g. 14" FHD IPS Anti-Glare']
+  ];
+  const ids = ['processor', 'ram', 'storage', 'display'];
+  ids.forEach((field, i) => {
+    const lbl = document.getElementById(`lbl-add-${field}`);
+    const inp = document.getElementById(`add-${field}`);
+    if (lbl) lbl.innerText = cfg[i][0];
+    if (inp) inp.placeholder = cfg[i][1];
   });
 }
 
@@ -524,6 +561,7 @@ function resetFormToAddMode() {
   const catEl = document.getElementById('add-category');
   const qtyEl = document.getElementById('add-stock-qty');
   if (catEl) catEl.value = 'Laptops';
+  updateProductSpecLabels('Laptops');
   if (qtyEl) qtyEl.value = 1;
   const rawAiInput = document.getElementById('ai-raw-product-input');
   if (rawAiInput) rawAiInput.value = '';
@@ -661,8 +699,15 @@ window.startEditProduct = function(id) {
   editingProductId = id;
   switchAdminTab('add');
   document.getElementById('add-title').value = item.title || '';
-  document.getElementById('add-category').value = PRODUCT_CATEGORIES.includes(item.category) ? item.category : 'Laptops';
-  document.getElementById('add-brand').value = item.brand || 'Dell';
+  const resolvedCat = PRODUCT_CATEGORIES.includes(item.category) ? item.category : 'Laptops';
+  document.getElementById('add-category').value = resolvedCat;
+  updateProductSpecLabels(resolvedCat);
+  const brandSel = document.getElementById('add-brand');
+  const brandVal = item.brand || 'Dell';
+  if (brandSel && ![...brandSel.options].some(o => o.value === brandVal)) {
+    brandSel.add(new Option(brandVal, brandVal));
+  }
+  if (brandSel) brandSel.value = brandVal;
   document.getElementById('add-processor').value = item.processor || '';
   document.getElementById('add-ram').value = item.ram || '';
   document.getElementById('add-storage').value = item.storage || '';

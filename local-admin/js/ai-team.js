@@ -397,14 +397,14 @@ LIVE WEB & WIKI REFERENCE:
 ${JSON.stringify({ web: webSearch.results || [], wiki: wikiSpecs }, null, 2)}
 
 Extract and enhance every field cleanly. Return JSON with exact keys:
-- "title": Clean short SEO-optimized Product Title ONLY (max 55 chars, e.g. "Dell Core i3 10th Gen Refurbished Laptop" — NEVER put RAM, SSD, GB, or price in title!)
+- "title": Clean short SEO-optimized Product Title ONLY (max 55 chars, e.g. "CP PLUS 2.4MP Full HD Dome CCTV Camera" or "Dell Core i3 10th Gen Refurbished Laptop" — NEVER put price in title!)
 - "category": Exact one of ["Laptops", "Tiny PCs", "Desktops", "Printers", "CCTV", "Accessories"]
-- "brand": Exact one of ["Dell", "HP", "Lenovo", "Apple", "Asus", "Acer", "Other"]
-- "processor": Clean CPU name (e.g. "Intel Core i3-1005G1 (10th Gen)") or key spec
-- "ram": Clean standardized RAM (e.g. "8 GB DDR4")
-- "storage": Clean standardized Storage (e.g. "256 GB NVMe SSD")
-- "display": Display spec (e.g. "15.6\\" FHD Anti-Glare")
-- "price": Integer INR selling price (MUST use the exact price mentioned in raw details if given, otherwise realistic Goa refurbished price)
+- "brand": Exact one of ["Dell", "HP", "Lenovo", "Apple", "Asus", "Acer", "CP PLUS", "Hikvision", "Dahua", "TP-Link", "Epson", "Canon", "Brother", "MSI", "Samsung", "Logitech", "Other"]
+- "processor": Key hardware spec (Laptop: CPU like "Intel Core i3-1005G1 (10th Gen)"; CCTV: Sensor & Resolution like "2.4MP PS CMOS Full HD (1920x1080)"; Printer: Type like "Multi-Function InkTank") — NEVER use "N/A" if specs exist!
+- "ram": Secondary spec (Laptop: "8 GB DDR4"; CCTV: Lens & Night Vision like "3.6mm Fixed • 30m Smart IR"; Printer: Speed/Functions) — NEVER use "N/A" if specs exist!
+- "storage": Third spec (Laptop: "256 GB NVMe SSD"; CCTV: Video Output/Channels like "CVI / TVI / AHD / CVBS"; Printer: Connectivity like "USB / Wi-Fi") — NEVER use "N/A" if specs exist!
+- "display": Fourth spec (Laptop: "15.6\\" FHD Anti-Glare"; CCTV: Model & Form/Power like "CP-URC-DC24PL3C • Dome 12V DC"; Printer: Model & Paper Size) — NEVER use "N/A" if specs exist!
+- "price": Integer INR selling price (MUST use the exact price mentioned in raw details if given, otherwise realistic Goa market price — e.g. ~1450 for analog 2.4MP dome CCTV camera)
 - "mrp": Integer original MRP (typically 2x-2.5x selling price)
 - "stockQty": Integer stock count (default 1 unless specified)
 - "condition": Clean grade (e.g. "Grade A+ Refurbished")
@@ -421,12 +421,22 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
 
     const detectBrand = (aiBrand, sourceText) => {
       const text = `${aiBrand || ''} ${sourceText || ''}`.toLowerCase();
+      if (/\b(cp\s*plus|cpplus|cp-urc|cp-uvc|cp-unc)\b/.test(text)) return 'CP PLUS';
+      if (/\b(hikvision|ezviz)\b/.test(text)) return 'Hikvision';
+      if (/\b(dahua)\b/.test(text)) return 'Dahua';
+      if (/\b(tp-?link|tapo|vigi)\b/.test(text)) return 'TP-Link';
+      if (/\b(epson|ecotank)\b/.test(text)) return 'Epson';
+      if (/\b(canon|pixma)\b/.test(text)) return 'Canon';
+      if (/\b(brother)\b/.test(text)) return 'Brother';
       if (/\b(dell|latitude|optiplex|inspiron|vostro)\b/.test(text)) return 'Dell';
-      if (/\b(hp|elitebook|probook|pavilion)\b/.test(text)) return 'HP';
+      if (/\b(hp|elitebook|probook|pavilion|laserjet)\b/.test(text)) return 'HP';
       if (/\b(lenovo|thinkpad|ideapad)\b/.test(text)) return 'Lenovo';
       if (/\b(apple|macbook|imac)\b/.test(text)) return 'Apple';
       if (/\b(asus|zenbook|vivobook|rog)\b/.test(text)) return 'Asus';
       if (/\b(acer|aspire|swift|nitro)\b/.test(text)) return 'Acer';
+      if (/\b(msi)\b/.test(text)) return 'MSI';
+      if (/\b(samsung)\b/.test(text)) return 'Samsung';
+      if (/\b(logitech)\b/.test(text)) return 'Logitech';
       return 'Other';
     };
 
@@ -444,6 +454,7 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
 
     setIf('add-title', parsed.title);
     setIf('add-category', detectCategory(parsed.category, rawInput));
+    document.getElementById('add-category')?.dispatchEvent(new Event('change'));
     setIf('add-brand', detectBrand(parsed.brand, rawInput));
     setIf('add-processor', parsed.processor);
     setIf('add-ram', parsed.ram);
