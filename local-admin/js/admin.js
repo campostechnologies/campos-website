@@ -47,7 +47,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const auth = getAuth(app);
-const PRODUCT_CATEGORIES = ['Laptops', 'Tiny PCs', 'Desktops', 'Printers', 'CCTV', 'Accessories'];
+const PRODUCT_CATEGORIES = ['Laptops', 'Tiny PCs', 'Desktops', 'Printers', 'CCTV', 'Cameras', 'Accessories'];
 const ENQUIRY_STATUSES = ['New', 'Contacted', 'Follow-up', 'Quotation Sent', 'Converted', 'Closed', 'Not Interested'];
 
 let currentInventory = [];
@@ -408,7 +408,7 @@ function renderAdminDashboardShell() {
           <div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px;">
             <div class="form-group"><label class="form-label" for="add-title">Product Model Name *</label><input type="text" id="add-title" class="form-control" required></div>
             <div class="form-group"><label class="form-label" for="add-category">Category *</label><select id="add-category" class="form-control" required>${PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select></div>
-            <div class="form-group"><label class="form-label" for="add-brand">Brand *</label><select id="add-brand" class="form-control" required><option value="Dell">Dell</option><option value="HP">HP</option><option value="Lenovo">Lenovo</option><option value="Apple">Apple</option><option value="Asus">Asus</option><option value="Acer">Acer</option><option value="CP PLUS">CP PLUS</option><option value="Hikvision">Hikvision</option><option value="Dahua">Dahua</option><option value="TP-Link">TP-Link</option><option value="Epson">Epson</option><option value="Canon">Canon</option><option value="Brother">Brother</option><option value="MSI">MSI</option><option value="Samsung">Samsung</option><option value="Logitech">Logitech</option><option value="Other">Other</option></select></div>
+            <div class="form-group"><label class="form-label" for="add-brand">Brand *</label><select id="add-brand" class="form-control" required><option value="Dell">Dell</option><option value="HP">HP</option><option value="Lenovo">Lenovo</option><option value="Apple">Apple</option><option value="Asus">Asus</option><option value="Acer">Acer</option><option value="CP PLUS">CP PLUS</option><option value="Hikvision">Hikvision</option><option value="Dahua">Dahua</option><option value="TP-Link">TP-Link</option><option value="DJI">DJI</option><option value="GoPro">GoPro</option><option value="Sony">Sony</option><option value="Epson">Epson</option><option value="Canon">Canon</option><option value="Brother">Brother</option><option value="MSI">MSI</option><option value="Samsung">Samsung</option><option value="Logitech">Logitech</option><option value="Other">Other</option></select></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
             <div class="form-group"><label id="lbl-add-processor" class="form-label" for="add-processor">Processor (CPU) / Key Spec</label><input type="text" id="add-processor" class="form-control"></div>
@@ -512,6 +512,12 @@ function updateProductSpecLabels(category) {
       ['Functions & Print Speed', 'e.g. Print, Scan, Copy • 20 ppm'],
       ['Connectivity', 'e.g. USB 2.0, Wi-Fi, Ethernet'],
       ['Model No. & Paper Size', 'e.g. Epson L3250 • A4 / Legal']
+    ],
+    Cameras: [
+      ['Sensor & Photo Resolution', 'e.g. 1/1.3-inch CMOS • 10MP RAW/JPEG'],
+      ['Lens, Aperture & Stabilization', 'e.g. 155° Wide f/2.8 • RockSteady 3.0+'],
+      ['Max Video & Frame Rates', 'e.g. 4K/120fps • 10-bit D-Log M'],
+      ['Displays, Audio & Mounting', 'e.g. Dual Touchscreens • Magnetic Mount']
     ],
     Accessories: [
       ['Model / Key Specification', 'e.g. 65W Type-C / NVMe Gen4'],

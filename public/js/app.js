@@ -304,7 +304,10 @@ function matchesProductCategory(laptop, cat) {
     return prodCat.includes('desktop') || prodCat.includes('gaming') || title.includes('desktop') || title.includes('workstation') || title.includes('gaming pc');
   }
   if (c === 'cctv' || c === 'cctv camera' || c === 'cctv cameras') {
-    return prodCat.includes('cctv') || title.includes('cctv') || title.includes('camera') || title.includes('dvr') || title.includes('nvr') || ['cp plus', 'hikvision', 'dahua'].includes(brand);
+    return prodCat.includes('cctv') || title.includes('cctv') || title.includes('dome camera') || title.includes('bullet camera') || title.includes('dvr') || title.includes('nvr') || ['cp plus', 'hikvision', 'dahua'].includes(brand);
+  }
+  if (c === 'cameras' || c === 'camera' || c === 'action cameras') {
+    return prodCat.includes('camera') && !prodCat.includes('cctv') || title.includes('osmo') || title.includes('gopro') || title.includes('action cam') || ['dji', 'gopro', 'sony'].includes(brand);
   }
   if (c === 'printers' || c === 'printer') {
     return prodCat.includes('printer') || title.includes('printer') || title.includes('laserjet') || title.includes('ecotank') || ['epson', 'canon', 'brother'].includes(brand);
@@ -323,7 +326,7 @@ function matchFacetFilters(laptop, state) {
     const f = (state || 'all').toLowerCase();
     if (f === 'all') return true;
     if (f === 'available') return laptop.status === 'available';
-    if (['dell', 'hp', 'lenovo', 'apple', 'asus', 'acer', 'cp plus', 'hikvision', 'dahua', 'epson', 'canon', 'brother'].includes(f)) {
+    if (['dell', 'hp', 'lenovo', 'apple', 'asus', 'acer', 'cp plus', 'hikvision', 'dahua', 'dji', 'gopro', 'sony', 'epson', 'canon', 'brother'].includes(f)) {
       return normalizeText(laptop.brand) === f || normalizeText(laptop.title).includes(f);
     }
     return matchesProductCategory(laptop, f);
@@ -1246,9 +1249,11 @@ window.openProductGallery = function(productId) {
     const cat = String(item.category || 'Laptops').toLowerCase();
     const specLabels = cat === 'cctv'
       ? ['Sensor / Resolution', 'Lens & Night Vision', 'Video Output', 'Model & Mount']
-      : cat === 'printers'
-        ? ['Printer Type', 'Functions / Speed', 'Connectivity', 'Model / Paper Size']
-        : ['Processor', 'RAM / Memory', 'Storage / SSD', 'Display'];
+      : cat === 'cameras'
+        ? ['Sensor & Photo', 'Lens & Stabilization', 'Video & Frame Rates', 'Displays & Mount']
+        : cat === 'printers'
+          ? ['Printer Type', 'Functions / Speed', 'Connectivity', 'Model / Paper Size']
+          : ['Processor', 'RAM / Memory', 'Storage / SSD', 'Display'];
     const pairs = [
       ['Brand', item.brand || 'Campos'],
       ['Category', item.category || 'Laptops'],
@@ -1638,6 +1643,7 @@ document.addEventListener('DOMContentLoaded', () => {
       { id: 'Tiny PCs', label: 'Tiny PCs', title: 'Shop Mini & Tiny Desktop PCs', sub: 'Compact Dell OptiPlex & Lenovo ThinkCentre Tiny PCs for office, billing & home setups.' },
       { id: 'Desktops', label: 'Desktops', title: 'Shop Desktops & Custom PCs', sub: 'Office desktops, workstations & custom GPU builds tested in Panaji, Goa.' },
       { id: 'CCTV', label: 'CCTV Camera', title: 'Shop CCTV Cameras, DVRs & Kits', sub: 'CP PLUS, Hikvision & Dahua HD/IP dome cameras, NVRs & installation packages across Goa.' },
+      { id: 'Cameras', label: 'Cameras', title: 'Shop Action & Digital Cameras', sub: 'DJI Osmo Action, GoPro & creator cameras tested and available at Campos Technologies, Panaji.' },
       { id: 'Printers', label: 'Printers', title: 'Shop Printers & POS Hardware', sub: 'HP, Epson, Canon, Brother laser, inkjet & thermal barcode printers with service support.' },
       { id: 'Accessories', label: 'Accessories', title: 'Shop Chargers, Batteries & Parts', sub: 'Original adapters, laptop batteries, NVMe SSDs, DDR4/DDR5 RAM & bags.' }
     ];

@@ -413,14 +413,24 @@ const server = http.createServer(async (req, res) => {
       const expectJson = Boolean(body.expectJson);
       const trainedContext = buildTrainedSystemContext();
       const inputMessages = Array.isArray(body.messages) ? body.messages : [];
-      const finalMessages = trainedContext
-        ? [{ role: 'system', content: trainedContext }, ...inputMessages]
-        : inputMessages;
-      // Use verified free fallback list in case primary returns empty/rate-limit/402
+      const sysParts = [];
+      const nonSys = [];
+      if (trainedContext) sysParts.push(trainedContext);
+      for (const m of inputMessages) {
+        if (m && m.role === 'system' && m.content) sysParts.push(String(m.content));
+        else if (m) nonSys.push(m);
+      }
+      const finalMessages = sysParts.length
+        ? [{ role: 'system', content: sysParts.join('\n\n') }, ...nonSys]
+        : nonSys;
+
+      // Live December 2026 free model cascade (fast failover, no retired slugs)
       const queue = [
         requestedModel,
+        'nvidia/nemotron-3.5-lightning:free',
         'google/gemma-4-31b-it:free',
         'google/gemma-4-26b-a4b-it:free',
+        'z-ai/glm-5.3:free',
         'nvidia/nemotron-3-ultra-550b-a55b:free',
         'openrouter/free'
       ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
@@ -437,7 +447,7 @@ const server = http.createServer(async (req, res) => {
       };
 
       const callOr = async (useModel) => {
-        const r = await fetchWithRetry('https://openrouter.ai/api/v1/chat/completions', {
+        const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${apiKey}`,
@@ -451,7 +461,7 @@ const server = http.createServer(async (req, res) => {
             max_tokens: Math.min(4096, Math.max(256, Number(body.max_tokens) || 2400)),
             messages: finalMessages
           }),
-          signal: AbortSignal.timeout(45000)
+          signal: AbortSignal.timeout(22000)
         });
         const data = await r.json().catch(() => ({}));
         return { r, data };

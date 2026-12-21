@@ -51,8 +51,10 @@ const BUSINESS_CONTEXT = {
 
 const MODEL_OPTIONS = [
   { id: 'openrouter/free', label: '🆓 OpenRouter Free Auto-Router ($0 Credits OK)' },
+  { id: 'nvidia/nemotron-3.5-lightning:free', label: '🆓 NVIDIA Nemotron 3.5 Lightning (Fast Free)' },
   { id: 'google/gemma-4-31b-it:free', label: '🆓 Google Gemma 4 31B (Free)' },
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: '🆓 NVIDIA Nemotron 3 Ultra (Free)' },
+  { id: 'google/gemma-4-26b-a4b-it:free', label: '🆓 Google Gemma 4 26B (Free)' },
+  { id: 'z-ai/glm-5.3:free', label: '🆓 Z.AI GLM 5.3 (Free)' },
   { id: 'openai/gpt-4o-mini', label: 'OpenAI GPT-4o Mini (Paid)' },
   { id: 'openai/gpt-4o', label: 'OpenAI GPT-4o (Paid)' },
   { id: 'google/gemini-2.5-flash', label: 'Google Gemini 2.5 Flash (Paid)' },
@@ -377,50 +379,21 @@ export async function aiAutoFillLaptopForm() {
   if (btn) { btn.disabled = true; btn.innerText = '🌐 Filling SEO Form...'; }
 
   try {
-    const cleanSearch = rawInput.replace(/[₹|,:/]+/g, ' ').replace(/\b(rs|inr)\b/gi, '').replace(/\s+/g, ' ').trim();
+    const firstMeaningful = (rawInput.split(/[\r\n|]+/).map(s => s.trim()).find(s => s.length >= 6) || rawInput).slice(0, 75);
+    const cleanSearch = firstMeaningful.replace(/[₹|,:/]+/g, ' ').replace(/\b(rs|inr)\b/gi, '').replace(/\s+/g, ' ').trim();
+    const isNonLaptop = /\b(cctv|dvr|nvr|cp\s*plus|hikvision|dahua|printer|epson|canon|brother|dji|osmo|gopro|action\s*cam|camera|projector)\b/i.test(rawInput);
+    const searchQuery = isNonLaptop ? `${cleanSearch} price specs india` : `${cleanSearch} laptop specifications refurbished price india`;
+
     const [webSearch, wikiSpecs] = await Promise.all([
-      searchLiveWeb(`${cleanSearch} laptop specifications refurbished price india`, 4),
-      fetchWikiHardwareContext([cleanSearch])
+      searchLiveWeb(searchQuery, 3).catch(() => ({ results: [] })),
+      fetchWikiHardwareContext([cleanSearch.split(/\s+/).slice(0, 5).join(' ')]).catch(() => [])
     ]);
-
-    const raw = await callOpenRouter([
-      {
-        role: 'system',
-        content: 'You are an expert e-commerce SEO merchandiser for Campos Technologies (Panaji, Goa). Convert raw shopkeeper notes into clean, structured, SEO-friendly laptop product listings. Return valid JSON only.'
-      },
-      {
-        role: 'user',
-        content: `RAW PRODUCT DETAILS FROM OWNER:
-"${rawInput}"
-
-LIVE WEB & WIKI REFERENCE:
-${JSON.stringify({ web: webSearch.results || [], wiki: wikiSpecs }, null, 2)}
-
-Extract and enhance every field cleanly. Return JSON with exact keys:
-- "title": Clean short SEO-optimized Product Title ONLY (max 55 chars, e.g. "CP PLUS 2.4MP Full HD Dome CCTV Camera" or "Dell Core i3 10th Gen Refurbished Laptop" — NEVER put price in title!)
-- "category": Exact one of ["Laptops", "Tiny PCs", "Desktops", "Printers", "CCTV", "Accessories"]
-- "brand": Exact one of ["Dell", "HP", "Lenovo", "Apple", "Asus", "Acer", "CP PLUS", "Hikvision", "Dahua", "TP-Link", "Epson", "Canon", "Brother", "MSI", "Samsung", "Logitech", "Other"]
-- "processor": Key hardware spec (Laptop: CPU like "Intel Core i3-1005G1 (10th Gen)"; CCTV: Sensor & Resolution like "2.4MP PS CMOS Full HD (1920x1080)"; Printer: Type like "Multi-Function InkTank") — NEVER use "N/A" if specs exist!
-- "ram": Secondary spec (Laptop: "8 GB DDR4"; CCTV: Lens & Night Vision like "3.6mm Fixed • 30m Smart IR"; Printer: Speed/Functions) — NEVER use "N/A" if specs exist!
-- "storage": Third spec (Laptop: "256 GB NVMe SSD"; CCTV: Video Output/Channels like "CVI / TVI / AHD / CVBS"; Printer: Connectivity like "USB / Wi-Fi") — NEVER use "N/A" if specs exist!
-- "display": Fourth spec (Laptop: "15.6\\" FHD Anti-Glare"; CCTV: Model & Form/Power like "CP-URC-DC24PL3C • Dome 12V DC"; Printer: Model & Paper Size) — NEVER use "N/A" if specs exist!
-- "price": Integer INR selling price (MUST use the exact price mentioned in raw details if given, otherwise realistic Goa market price — e.g. ~1450 for analog 2.4MP dome CCTV camera)
-- "mrp": Integer original MRP (typically 2x-2.5x selling price)
-- "stockQty": Integer stock count (default 1 unless specified)
-- "condition": Clean grade (e.g. "Grade A+ Refurbished")
-- "warranty": Always "6 Months Replacement Warranty / 1 Month Testing Warranty" unless raw details specify a different warranty
-- "description": Persuasive 2-3 sentence Goa/Panaji SEO product description highlighting performance, condition, tested battery/charger & availability at Alfran Plaza, Panaji.`
-      }
-    ], { expectJson: true });
-
-    const parsed = parseJsonFromModel(raw);
-    const setIf = (id, val) => {
-      const el = document.getElementById(id);
-      if (el && val !== undefined && val !== null && val !== '') el.value = val;
-    };
 
     const detectBrand = (aiBrand, sourceText) => {
       const text = `${aiBrand || ''} ${sourceText || ''}`.toLowerCase();
+      if (/\b(dji|osmo)\b/.test(text)) return 'DJI';
+      if (/\b(gopro|hero\s*\d+)\b/.test(text)) return 'GoPro';
+      if (/\b(sony|alpha|zv-)\b/.test(text)) return 'Sony';
       if (/\b(cp\s*plus|cpplus|cp-urc|cp-uvc|cp-unc)\b/.test(text)) return 'CP PLUS';
       if (/\b(hikvision|ezviz)\b/.test(text)) return 'Hikvision';
       if (/\b(dahua)\b/.test(text)) return 'Dahua';
@@ -441,15 +414,78 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
     };
 
     const detectCategory = (aiCat, sourceText) => {
-      const valid = ['Laptops', 'Tiny PCs', 'Desktops', 'Printers', 'CCTV', 'Accessories'];
+      const valid = ['Laptops', 'Tiny PCs', 'Desktops', 'Printers', 'CCTV', 'Cameras', 'Accessories'];
       if (valid.includes(aiCat)) return aiCat;
       const t = `${aiCat || ''} ${sourceText || ''}`.toLowerCase();
+      if (/\b(cctv|dvr|nvr|dome\s*camera|bullet\s*camera|hikvision|dahua|cp\s*plus|surveillance)\b/.test(t)) return 'CCTV';
+      if (/\b(dji|osmo|gopro|action\s*cam|dslr|mirrorless|camera)\b/.test(t)) return 'Cameras';
       if (/\b(tiny|micro|mini pc|optiplex|thinkcentre)\b/.test(t)) return 'Tiny PCs';
       if (/\b(printer|laserjet|ecotank|thermal|barcode|epson|canon|brother)\b/.test(t)) return 'Printers';
-      if (/\b(cctv|dvr|nvr|camera|hikvision|dahua|cp plus)\b/.test(t)) return 'CCTV';
       if (/\b(desktop|tower|workstation|all-in-one)\b/.test(t)) return 'Desktops';
       if (/\b(charger|battery|keyboard|mouse|ssd|ram|adapter|bag)\b/.test(t)) return 'Accessories';
       return 'Laptops';
+    };
+
+    let parsed = null;
+    try {
+      const raw = await callOpenRouter([
+        {
+          role: 'system',
+          content: 'You are an expert e-commerce SEO merchandiser for Campos Technologies (Panaji, Goa). Convert raw shopkeeper notes into clean, structured, SEO-friendly product listings. Return valid JSON only.'
+        },
+        {
+          role: 'user',
+          content: `RAW PRODUCT DETAILS FROM OWNER:
+"${rawInput.slice(0, 1900)}"
+
+LIVE WEB & WIKI REFERENCE:
+${JSON.stringify({ web: (webSearch.results || []).slice(0, 2), wiki: (wikiSpecs || []).slice(0, 1) })}
+
+Extract and enhance every field cleanly. Return JSON with exact keys:
+- "title": Clean short SEO-optimized Product Title ONLY (max 55 chars, e.g. "DJI Osmo Action 4 4K Action Camera" or "CP PLUS 2.4MP Full HD Dome CCTV Camera" — NEVER put price in title!)
+- "category": Exact one of ["Laptops", "Tiny PCs", "Desktops", "Printers", "CCTV", "Cameras", "Accessories"]
+- "brand": Exact one of ["Dell", "HP", "Lenovo", "Apple", "Asus", "Acer", "CP PLUS", "Hikvision", "Dahua", "TP-Link", "DJI", "GoPro", "Sony", "Epson", "Canon", "Brother", "MSI", "Samsung", "Logitech", "Other"]
+- "processor": Key hardware spec (Laptop: CPU; CCTV: Sensor & Resolution; Cameras: Sensor & Photo spec like "1/1.3-inch CMOS • 10MP RAW/JPEG"; Printer: Type) — NEVER use "N/A" if specs exist!
+- "ram": Secondary spec (Laptop: RAM; CCTV: Lens & Night Vision; Cameras: Lens & Stabilization like "155° Wide f/2.8 • RockSteady 3.0+"; Printer: Speed/Functions) — NEVER use "N/A" if specs exist!
+- "storage": Third spec (Laptop: SSD; CCTV: Video Output/Channels; Cameras: Max Video like "4K/120fps • 10-bit D-Log M"; Printer: Connectivity) — NEVER use "N/A" if specs exist!
+- "display": Fourth spec (Laptop: Display; CCTV: Model & Mount; Cameras: Screens & Mount like "Dual Touchscreens • Magnetic Mount"; Printer: Model & Size) — NEVER use "N/A" if specs exist!
+- "price": Integer INR selling price (use exact price in raw details if given, otherwise realistic India market price)
+- "mrp": Integer original MRP (typically 1.3x-2x selling price)
+- "stockQty": Integer stock count (default 1 unless specified)
+- "condition": Clean grade ("Brand New" if new/camera/retail promo, else "Grade A+ Refurbished")
+- "warranty": Always "6 Months Replacement Warranty / 1 Month Testing Warranty" unless raw details specify a different warranty
+- "description": Persuasive 2-3 sentence Goa/Panaji SEO product description highlighting features & availability at Alfran Plaza, Panaji.`
+        }
+      ], { expectJson: true });
+      parsed = parseJsonFromModel(raw);
+    } catch (aiErr) {
+      // Smart deterministic local extractor fallback if OpenRouter upstream is temporarily unavailable
+      const cat = detectCategory('', rawInput);
+      const br = detectBrand('', rawInput);
+      const priceMatch = rawInput.match(/(?:rs\.?|₹|inr|price[:\s]*)\s*([0-9][0-9,]{2,6})/i);
+      const priceGuess = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : (cat === 'Cameras' ? 24990 : cat === 'CCTV' ? 1450 : 18500);
+      const cleanTitle = (firstMeaningful || `${br} ${cat} Hardware`).replace(/^[^\w]+/, '').slice(0, 55);
+      parsed = {
+        title: cleanTitle,
+        category: cat,
+        brand: br,
+        processor: cat === 'Cameras' ? '1/1.3-inch CMOS Sensor' : (cat === 'CCTV' ? '2.4MP Full HD CMOS' : 'Tested Hardware Spec'),
+        ram: cat === 'Cameras' ? '155° Wide Lens • RockSteady EIS' : (cat === 'CCTV' ? '3.6mm Fixed • 30m Smart IR' : 'Standard Config'),
+        storage: cat === 'Cameras' ? '4K/120fps • Dual Touchscreens' : (cat === 'CCTV' ? 'CVI / TVI / AHD / CVBS' : 'Tested Storage'),
+        display: br !== 'Other' ? `${br} • Waterproof / Compact Build` : 'Compact Build',
+        price: priceGuess,
+        mrp: Math.round(priceGuess * 1.35),
+        stockQty: 1,
+        condition: /\b(new|dji|gopro|waterproof)\b/i.test(rawInput) ? 'Brand New' : 'Grade A+ Refurbished',
+        warranty: '6 Months Replacement Warranty / 1 Month Testing Warranty',
+        description: `${cleanTitle} available at Campos Technologies, Alfran Plaza, Panaji, Goa. Verified and ready for Goa pickup or tracked Pan-India delivery.`
+      };
+      showToast('AI provider busy — filled locally from your pasted specs! Review price before saving.', 'info');
+    }
+
+    const setIf = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined && val !== null && val !== '') el.value = val;
     };
 
     setIf('add-title', parsed.title);
@@ -466,7 +502,7 @@ Extract and enhance every field cleanly. Return JSON with exact keys:
     setIf('add-condition', parsed.condition);
     setIf('add-warranty', /\bwarranty\b/i.test(rawInput) ? parsed.warranty : '6 Months Replacement Warranty / 1 Month Testing Warranty');
     setIf('add-description', parsed.description);
-    showToast('✨ Full SEO product title, specs, price & description filled!');
+    showToast('✨ Product title, category, brand & specs auto-filled!');
   } catch (err) {
     alert('AI Auto-Fill error: ' + err.message);
   } finally {
