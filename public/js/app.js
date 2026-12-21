@@ -174,7 +174,9 @@ const ICONS = {
   list: `<svg ${SVG_ATTR}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
   sliders: `<svg ${SVG_ATTR}><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
   truck: `<svg ${SVG_ATTR}><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
-  info: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>`
+  info: `<svg ${SVG_ATTR}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>`,
+  share: `<svg ${SVG_ATTR}><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
+  copy: `<svg ${SVG_ATTR}><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`
 };
 
 // Show Toast Notification
@@ -284,12 +286,47 @@ function normalizeText(v) {
   return String(v || '').toLowerCase();
 }
 
+function matchesProductCategory(laptop, cat) {
+  const c = normalizeText(cat).trim();
+  if (!c || c === 'all') return true;
+  const prodCat = normalizeText(laptop.category);
+  const title = normalizeText(laptop.title);
+  const brand = normalizeText(laptop.brand);
+  const cond = normalizeText(laptop.condition);
+
+  if (c === 'refurbished laptops' || c === 'business laptops') {
+    return prodCat.includes('laptop') && (cond.includes('refurb') || prodCat === 'laptops');
+  }
+  if (c === 'mini pcs' || c === 'tiny pcs') {
+    return prodCat.includes('tiny') || prodCat.includes('mini') || title.includes('tiny') || title.includes('optiplex');
+  }
+  if (c === 'desktops' || c === 'gaming pcs') {
+    return prodCat.includes('desktop') || prodCat.includes('gaming') || title.includes('desktop') || title.includes('workstation') || title.includes('gaming pc');
+  }
+  if (c === 'cctv' || c === 'cctv camera' || c === 'cctv cameras') {
+    return prodCat.includes('cctv') || title.includes('cctv') || title.includes('camera') || title.includes('dvr') || title.includes('nvr') || ['cp plus', 'hikvision', 'dahua'].includes(brand);
+  }
+  if (c === 'printers' || c === 'printer') {
+    return prodCat.includes('printer') || title.includes('printer') || title.includes('laserjet') || title.includes('ecotank') || ['epson', 'canon', 'brother'].includes(brand);
+  }
+  if (c === 'accessories' || c === 'laptop accessories') {
+    return prodCat.includes('accessor') || title.includes('charger') || title.includes('battery') || title.includes('ssd') || title.includes('ram') || title.includes('keyboard');
+  }
+  if (c === 'projectors') {
+    return prodCat.includes('projector') || title.includes('projector');
+  }
+  return prodCat.includes(c) || title.includes(c);
+}
+
 function matchFacetFilters(laptop, state) {
   if (!state || typeof state === 'string') {
     const f = (state || 'all').toLowerCase();
-    return f === 'all' ? true :
-      f === 'available' ? laptop.status === 'available' :
-      normalizeText(laptop.brand) === f || normalizeText(laptop.category) === f || normalizeText(laptop.title).includes(f);
+    if (f === 'all') return true;
+    if (f === 'available') return laptop.status === 'available';
+    if (['dell', 'hp', 'lenovo', 'apple', 'asus', 'acer', 'cp plus', 'hikvision', 'dahua', 'epson', 'canon', 'brother'].includes(f)) {
+      return normalizeText(laptop.brand) === f || normalizeText(laptop.title).includes(f);
+    }
+    return matchesProductCategory(laptop, f);
   }
 
   const hay = `${laptop.title || ''} ${laptop.brand || ''} ${laptop.category || ''} ${laptop.processor || ''} ${laptop.ram || ''} ${laptop.storage || ''} ${laptop.display || ''} ${laptop.condition || ''} ${laptop.warranty || ''} ${laptop.description || ''}`.toLowerCase();
@@ -300,16 +337,7 @@ function matchFacetFilters(laptop, state) {
   if (state.availableOnly && laptop.status !== 'available') return false;
 
   if (state.categories?.size) {
-    const catOk = [...state.categories].some(cat => {
-      const c = cat.toLowerCase();
-      if (c === 'refurbished laptops' || c === 'business laptops') {
-        return normalizeText(laptop.category).includes('laptop') && normalizeText(laptop.condition).includes('refurb');
-      }
-      if (c === 'mini pcs' || c === 'tiny pcs') {
-        return normalizeText(laptop.category).includes('tiny') || normalizeText(laptop.category).includes('mini') || normalizeText(laptop.title).includes('tiny') || normalizeText(laptop.title).includes('optiplex');
-      }
-      return normalizeText(laptop.category).includes(c) || normalizeText(laptop.title).includes(c);
-    });
+    const catOk = [...state.categories].some(cat => matchesProductCategory(laptop, cat));
     if (!catOk) return false;
   }
 
@@ -448,6 +476,15 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
             <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml(specSummary)}</span></li>
             <li><span class="chk-ico">${ICONS.checkCircle}</span><span>${escapeHtml(condLine)}</span></li>
           </ul>
+
+          <div class="product-card-footer">
+            <button type="button" class="btn-card-view" onclick="event.stopPropagation(); window.openProductGallery('${safeId}')">
+              ${ICONS.eye} View Product
+            </button>
+            <button type="button" class="btn-card-share" onclick="event.stopPropagation(); window.shareProduct('${safeId}')" aria-label="Share ${safeTitle}" title="Share product link">
+              ${ICONS.share} <span>Share</span>
+            </button>
+          </div>
         </div>
       </article>
     `;
@@ -1060,12 +1097,23 @@ function ensureGalleryModal() {
           <span id="gallery-price" style="font-size: 1.45rem; font-weight: 800; color: var(--primary);"></span>
           <span id="gallery-specs" style="display: block; font-size: 0.78rem; color: var(--text-sub);"></span>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <button type="button" id="gallery-wish-btn" class="btn btn-outline" style="padding: 9px 11px;" aria-label="Save to Wishlist" title="Save to Wishlist">${ICONS.heart}</button>
+          <button type="button" id="gallery-compare-btn" class="btn btn-outline" style="padding: 9px 11px;" aria-label="Compare Product" title="Add to Compare">${ICONS.compare}</button>
+          <button type="button" id="gallery-share-btn" class="btn btn-outline" style="padding: 9px 13px;">${ICONS.share} Share</button>
           <button type="button" id="gallery-add-cart-btn" class="btn btn-outline" style="padding: 10px 14px;">${ICONS.cart} Add to Cart</button>
           <button type="button" id="gallery-buy-now-btn" class="btn btn-primary" style="padding: 10px 14px;">Buy Now</button>
           <a id="gallery-wa-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 10px 16px;">
             ${ICONS.chat} WhatsApp Enquiry
           </a>
+        </div>
+      </div>
+
+      <div id="gallery-share-bar" class="modal-share-bar">
+        <span style="font-size:0.8rem; font-weight:600; color:var(--primary);">Share this product:</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="gallery-copy-link-btn" class="btn btn-outline" style="padding:6px 12px; font-size:0.78rem;">${ICONS.copy} Copy Product Link</button>
+          <a id="gallery-share-wa-btn" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding:6px 12px; font-size:0.78rem;">${ICONS.chat} Share on WhatsApp</a>
         </div>
       </div>
 
@@ -1077,7 +1125,17 @@ function ensureGalleryModal() {
   `;
   document.body.appendChild(overlay);
 
-  const closeModal = () => overlay.classList.remove('active');
+  const closeModal = () => {
+    overlay.classList.remove('active');
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.has('product')) {
+        u.searchParams.delete('product');
+        const nextUrl = u.pathname + (u.searchParams.toString() ? `?${u.searchParams.toString()}` : '') + u.hash;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {}
+  };
   document.getElementById('gallery-close-btn').addEventListener('click', closeModal);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) closeModal();
@@ -1111,10 +1169,61 @@ function updateGallerySlide() {
   }
 }
 
+function getProductShareUrl(productId) {
+  return `https://campostechnologies.com/shop?product=${encodeURIComponent(productId)}`;
+}
+
+window.shareProduct = async function(productId) {
+  const catalog = renderedCatalog.length ? renderedCatalog : DEFAULT_LAPTOPS;
+  const item = catalog.find(p => p.id === productId) || DEFAULT_LAPTOPS.find(p => p.id === productId);
+  if (!item) return;
+
+  const shareUrl = getProductShareUrl(item.id);
+  const priceText = formatINR(Number(item.price) || 0);
+  const shareText = `${item.title} (${priceText}) — Tested & available at Campos Technologies, Panaji, Goa.`;
+
+  const modalOpen = document.getElementById('campos-gallery-modal')?.classList.contains('active');
+  const shareBar = document.getElementById('gallery-share-bar');
+  if (modalOpen && shareBar) shareBar.classList.toggle('open');
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: item.title, text: shareText, url: shareUrl });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = `${shareText} ${shareUrl}`;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast('Product link copied! Share on WhatsApp or anywhere.');
+  } catch {
+    showToast(`Share link: ${shareUrl}`);
+  }
+};
+
 window.openProductGallery = function(productId) {
   const catalog = renderedCatalog.length ? renderedCatalog : DEFAULT_LAPTOPS;
   const item = catalog.find(p => p.id === productId) || DEFAULT_LAPTOPS.find(p => p.id === productId);
   if (!item) return;
+
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set('product', item.id);
+    window.history.replaceState({}, '', u.pathname + '?' + u.searchParams.toString() + u.hash);
+  } catch {}
 
   const overlay = ensureGalleryModal();
   const photos = getProductPhotos(item);
@@ -1157,6 +1266,43 @@ window.openProductGallery = function(productId) {
 
   const waBtn = document.getElementById('gallery-wa-btn');
   waBtn.href = createWhatsAppLink(item.title, item.price, `${item.processor || ''} ${item.ram || ''} ${item.storage || ''}`.trim());
+
+  const shareBar = document.getElementById('gallery-share-bar');
+  if (shareBar) shareBar.classList.remove('open');
+
+  const shareBtn = document.getElementById('gallery-share-btn');
+  if (shareBtn) shareBtn.onclick = () => window.shareProduct(item.id);
+
+  const copyLinkBtn = document.getElementById('gallery-copy-link-btn');
+  if (copyLinkBtn) {
+    copyLinkBtn.onclick = async () => {
+      const url = getProductShareUrl(item.id);
+      try { await navigator.clipboard.writeText(url); showToast('Direct product link copied!'); }
+      catch { showToast(url); }
+    };
+  }
+
+  const shareWaBtn = document.getElementById('gallery-share-wa-btn');
+  if (shareWaBtn) {
+    const waMsg = encodeURIComponent(`Check out ${item.title} (${formatINR(priceNum)}) at Campos Technologies, Panaji Goa:\n${getProductShareUrl(item.id)}`);
+    shareWaBtn.href = `https://wa.me/?text=${waMsg}`;
+  }
+
+  const wishBtn = document.getElementById('gallery-wish-btn');
+  if (wishBtn) {
+    const syncWishIcon = () => {
+      const saved = getGuestWishlist().includes(item.id);
+      wishBtn.innerHTML = saved ? ICONS.heartFilled : ICONS.heart;
+      wishBtn.style.color = saved ? '#b91c1c' : '';
+    };
+    syncWishIcon();
+    wishBtn.onclick = () => { window.toggleWishlist(item.id); syncWishIcon(); };
+  }
+
+  const cmpBtn = document.getElementById('gallery-compare-btn');
+  if (cmpBtn) {
+    cmpBtn.onclick = () => window.toggleCompare(item.id);
+  }
 
   const addCartBtn = document.getElementById('gallery-add-cart-btn');
   const buyNowBtn = document.getElementById('gallery-buy-now-btn');
@@ -1203,7 +1349,10 @@ window.openProductGallery = function(productId) {
   if (relatedEl) {
     const rel = catalog
       .filter(p => p.id !== item.id && p.status === 'available')
-      .sort((a, b) => (a.brand === item.brand ? -1 : 1) - (b.brand === item.brand ? -1 : 1))
+      .sort((a, b) => {
+        const catScore = (x) => ((x.category || '') === (item.category || '') ? -2 : 0) + (x.brand === item.brand ? -1 : 0);
+        return catScore(a) - catScore(b);
+      })
       .slice(0, 3);
     relatedEl.innerHTML = rel.map(r => {
       const rImg = getProductPhotos(r)[0] || 'images/dell-latitude.webp';
@@ -1453,6 +1602,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(window.location.search);
     const hasSidebar = Boolean(document.getElementById('shop-sidebar'));
     let cachedLaptops = DEFAULT_LAPTOPS;
+    const requestedProductId = params.get('product') || '';
+    let deepLinkOpened = false;
+
+    const SHOP_CATS = [
+      { id: 'all', label: 'All Hardware', title: 'Shop Laptops, Desktops & Hardware', sub: 'Tested corporate machines, Tiny PCs, printers, and CCTV gear checked in our Panaji lab with 6 Months Replacement / 1 Month Testing Warranty.' },
+      { id: 'Laptops', label: 'Laptops', title: 'Shop Business & Refurbished Laptops', sub: '40-point certified Dell Latitude, HP EliteBook, Lenovo ThinkPad & MacBooks with testing warranty.' },
+      { id: 'Refurbished Laptops', label: 'Refurbished', title: 'Shop Refurbished Laptops in Goa', sub: 'Grade A+ corporate laptops tested for battery, display & motherboard stability at Alfran Plaza.' },
+      { id: 'Tiny PCs', label: 'Tiny PCs', title: 'Shop Mini & Tiny Desktop PCs', sub: 'Compact Dell OptiPlex & Lenovo ThinkCentre Tiny PCs for office, billing & home setups.' },
+      { id: 'Desktops', label: 'Desktops', title: 'Shop Desktops & Custom PCs', sub: 'Office desktops, workstations & custom GPU builds tested in Panaji, Goa.' },
+      { id: 'CCTV', label: 'CCTV Camera', title: 'Shop CCTV Cameras, DVRs & Kits', sub: 'CP PLUS, Hikvision & Dahua HD/IP dome cameras, NVRs & installation packages across Goa.' },
+      { id: 'Printers', label: 'Printers', title: 'Shop Printers & POS Hardware', sub: 'HP, Epson, Canon, Brother laser, inkjet & thermal barcode printers with service support.' },
+      { id: 'Accessories', label: 'Accessories', title: 'Shop Chargers, Batteries & Parts', sub: 'Original adapters, laptop batteries, NVMe SSDs, DDR4/DDR5 RAM & bags.' }
+    ];
 
     const filterState = {
       q: params.get('q') || '',
@@ -1468,6 +1630,53 @@ document.addEventListener('DOMContentLoaded', () => {
       viewMode: 'grid'
     };
     let legacyTabFilter = 'all';
+
+    const syncShopHeaderAndUrl = () => {
+      if (!hasSidebar) return;
+      const activeCats = [...filterState.categories];
+      const primaryCat = activeCats.length === 1 ? activeCats[0] : (activeCats.length === 0 ? 'all' : null);
+      const meta = SHOP_CATS.find(c => c.id.toLowerCase() === String(primaryCat || '').toLowerCase()) || SHOP_CATS[0];
+      const hTitle = document.getElementById('shop-header-title');
+      const hSub = document.getElementById('shop-header-sub');
+      const hBadge = document.getElementById('shop-header-badge');
+      if (hTitle) hTitle.innerText = activeCats.length > 1 ? `Shop ${activeCats.join(' & ')}` : meta.title;
+      if (hSub && activeCats.length <= 1) hSub.innerText = meta.sub;
+      if (hBadge) hBadge.innerText = primaryCat && primaryCat !== 'all' ? `${meta.label} Catalogue` : 'Live Firestore Inventory';
+
+      try {
+        const u = new URL(window.location.href);
+        if (activeCats.length === 1) u.searchParams.set('category', activeCats[0]);
+        else u.searchParams.delete('category');
+        window.history.replaceState({}, '', u.pathname + (u.searchParams.toString() ? `?${u.searchParams.toString()}` : '') + u.hash);
+      } catch {}
+    };
+
+    const renderShopCategoryPills = () => {
+      const pillsEl = document.getElementById('shop-category-pills');
+      if (!pillsEl) return;
+      const activeCats = [...filterState.categories].map(c => c.toLowerCase());
+      pillsEl.innerHTML = SHOP_CATS.map(c => {
+        const count = c.id === 'all'
+          ? cachedLaptops.length
+          : cachedLaptops.filter(item => matchesProductCategory(item, c.id)).length;
+        const isActive = c.id === 'all'
+          ? activeCats.length === 0
+          : activeCats.includes(c.id.toLowerCase());
+        return `<button type="button" class="shop-cat-pill${isActive ? ' active' : ''}" data-cat="${escapeHtml(c.id)}">${escapeHtml(c.label)} <span class="cat-cnt">(${count})</span></button>`;
+      }).join('');
+
+      pillsEl.querySelectorAll('.shop-cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cat = btn.getAttribute('data-cat') || 'all';
+          filterState.categories.clear();
+          if (cat !== 'all') filterState.categories.add(cat);
+          document.querySelectorAll('input[name="filter-cat"]').forEach(cb => {
+            cb.checked = cat !== 'all' && cb.value.toLowerCase() === cat.toLowerCase();
+          });
+          applyShopRender();
+        });
+      });
+    };
 
     const syncActiveChips = () => {
       const chipsEl = document.getElementById('shop-active-chips');
@@ -1507,9 +1716,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const applyShopRender = () => {
       if (hasSidebar) {
         renderProducts(cachedLaptops, 'featured-products-grid', filterState);
+        renderShopCategoryPills();
+        syncShopHeaderAndUrl();
         syncActiveChips();
       } else {
         renderProducts(cachedLaptops, 'featured-products-grid', legacyTabFilter, filterState.q);
+      }
+      if (requestedProductId && !deepLinkOpened) {
+        const match = cachedLaptops.find(p => p.id === requestedProductId);
+        if (match) {
+          deepLinkOpened = true;
+          window.openProductGallery(match.id);
+        }
       }
     };
 

@@ -2738,3 +2738,220 @@ textarea.form-control {
   outline: 2px solid var(--secondary);
   outline-offset: 2px;
 }
+
+/* Navbar Shop Category Dropdown */
+.nav-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-dropdown-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 225px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 8px;
+  z-index: 1200;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-dropdown::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 12px;
+}
+
+.nav-dropdown:hover .nav-dropdown-menu,
+.nav-dropdown:focus-within .nav-dropdown-menu {
+  display: flex;
+}
+
+.nav-dropdown-menu a {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-dropdown-menu a:hover {
+  background: var(--bg-surface);
+  color: var(--secondary);
+}
+
+@media (max-width: 768px) {
+  .nav-dropdown {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .nav-dropdown-menu {
+    position: static;
+    display: flex;
+    box-shadow: none;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    padding: 0 0 8px 14px;
+    background: transparent;
+  }
+  .nav-dropdown::after {
+    display: none;
+  }
+  .nav-dropdown-menu a {
+    padding: 6px 8px;
+    font-size: 0.84rem;
+    color: var(--text-sub);
+  }
+}
+
+/* Top Shop Category Pills Bar */
+.shop-category-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.shop-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.shop-cat-pill:hover {
+  border-color: var(--secondary);
+  color: #1d4ed8;
+}
+
+.shop-cat-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.shop-cat-pill .cat-cnt {
+  font-size: 0.72rem;
+  opacity: 0.78;
+}
+
+/* Minimal Card Action Row (View Product + Share) */
+.product-card-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+
+.btn-card-view {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--primary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-card-view:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.btn-card-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+  flex-shrink: 0;
+}
+
+.btn-card-share:hover {
+  border-color: var(--secondary);
+  color: #1d4ed8;
+}
+
+@media (max-width: 640px) {
+  .shop-category-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .shop-category-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .shop-cat-pill {
+    flex-shrink: 0;
+    padding: 6px 11px;
+    font-size: 0.74rem;
+  }
+  .btn-card-view {
+    font-size: 0.7rem;
+    padding: 6px 8px;
+  }
+  .btn-card-share {
+    padding: 6px 7px;
+  }
+  .btn-card-share span {
+    display: none;
+  }
+}
+
+/* Modal Share Toast / Mini Bar */
+.modal-share-bar {
+  display: none;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.modal-share-bar.open {
+  display: flex;
+}

@@ -26,7 +26,7 @@
   <link rel="icon" type="image/png" href="images/logo.png">
   <link rel="preload" as="image" href="images/logo-128.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-latin.woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=20261219i">
+  <link rel="stylesheet" href="css/style.css?v=20261221b">
 
   <!-- Structured Product Catalog Schema for Google SEO (Merchant + Rich Snippets Compliant) -->
   <script type="application/ld+json">
@@ -400,12 +400,25 @@
 
       <nav class="nav-menu">
         <a href="/" class="nav-link">Home</a>
-        <a href="/shop" class="nav-link active">Shop</a>
+        <div class="nav-dropdown">
+          <a href="/shop" class="nav-link active nav-dropdown-trigger">Shop <span aria-hidden="true" style="font-size:0.7em;">▾</span></a>
+          <div class="nav-dropdown-menu" role="menu">
+            <a href="/shop">All Hardware</a>
+            <a href="/shop?category=Refurbished%20Laptops">Refurbished Laptops</a>
+            <a href="/shop?category=Laptops">Business &amp; New Laptops</a>
+            <a href="/shop?category=Tiny%20PCs">Mini / Tiny PCs</a>
+            <a href="/shop?category=Desktops">Desktops &amp; Gaming PCs</a>
+            <a href="/shop?category=CCTV">CCTV Cameras &amp; DVRs</a>
+            <a href="/shop?category=Printers">Printers &amp; Scanners</a>
+            <a href="/shop?category=Accessories">Accessories &amp; Parts</a>
+            <a href="/about" style="border-top:1px solid var(--border); margin-top:4px; padding-top:8px;">About Campos Tech</a>
+          </div>
+        </div>
         <a href="/laptops" class="nav-link">Laptops</a>
-        <a href="/shop?category=Desktops" class="nav-link">Desktops</a>
+        <a href="/shop?category=CCTV" class="nav-link">CCTV Camera</a>
+        <a href="/shop?category=Printers" class="nav-link">Printers</a>
         <a href="/repair" class="nav-link">Repair Services</a>
         <a href="/laptop-rental-goa" class="nav-link">Rentals</a>
-        <a href="/about" class="nav-link">About Us</a>
         <a href="/contact" class="nav-link">Contact</a>
       </nav>
 
@@ -419,11 +432,11 @@
   <main id="main-content">
 
   <!-- Shop Store Header Band -->
-  <section id="main-content" class="shop-header-band">
+  <section class="shop-header-band">
     <div class="section-container">
-      <span class="section-badge">Live Firestore Inventory</span>
-      <h1 class="section-title" style="margin-bottom: 8px;">Shop Laptops, Desktops &amp; Hardware</h1>
-      <p class="section-subtitle" style="max-width: 720px; margin: 0;">Tested corporate machines, Tiny PCs, printers, and CCTV gear checked in our Panaji lab with 6 Months Replacement / 1 Month Testing Warranty.</p>
+      <span id="shop-header-badge" class="section-badge">Live Firestore Inventory</span>
+      <h1 id="shop-header-title" class="section-title" style="margin-bottom: 8px;">Shop Laptops, Desktops &amp; Hardware</h1>
+      <p id="shop-header-sub" class="section-subtitle" style="max-width: 720px; margin: 0;">Tested corporate machines, Tiny PCs, printers, and CCTV gear checked in our Panaji lab with 6 Months Replacement / 1 Month Testing Warranty.</p>
     </div>
   </section>
 
@@ -449,7 +462,7 @@
           <summary>Price Range <span>▾</span></summary>
           <div style="margin-top:10px;">
             <label for="filter-price-slider" class="sr-only">Maximum price slider</label>
-            <input type="range" id="filter-price-slider" aria-label="Maximum price slider" min="10000" max="100000" step="2500" value="100000" style="width:100%; accent-color:var(--primary);">
+            <input type="range" id="filter-price-slider" aria-label="Maximum price slider" min="500" max="100000" step="500" value="100000" style="width:100%; accent-color:var(--primary);">
             <div class="shop-price-inputs">
               <input type="number" id="filter-min-price" aria-label="Minimum price INR" placeholder="₹ Min" min="0" step="1000">
               <span style="font-size:0.76rem; color:var(--text-sub);">to</span>
@@ -538,6 +551,8 @@
             </div>
           </div>
         </div>
+
+        <div id="shop-category-pills" class="shop-category-pills" aria-label="Shop by Category"></div>
 
         <div id="shop-active-chips" class="shop-active-chips"></div>
 
@@ -662,6 +677,6 @@
   </a>
 
   <!-- Real-Time Sync Script (Single Safe Controller via app.js) -->
-  <script type="module" src="js/app.js?v=20261221a"></script>
+  <script type="module" src="js/app.js?v=20261221b"></script>
 </body>
 </html>

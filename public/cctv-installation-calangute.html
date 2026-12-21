@@ -26,7 +26,7 @@
   <link rel="icon" type="image/png" href="images/logo.png">
   <link rel="preload" as="image" href="images/logo-128.webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-latin.woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=20261219i">
+  <link rel="stylesheet" href="css/style.css?v=20261221b">
 
   <script type="application/ld+json">
   {
@@ -145,12 +145,25 @@
 
       <nav class="nav-menu">
         <a href="/" class="nav-link">Home</a>
-        <a href="/shop" class="nav-link">Shop</a>
+        <div class="nav-dropdown">
+          <a href="/shop" class="nav-link nav-dropdown-trigger">Shop <span aria-hidden="true" style="font-size:0.7em;">▾</span></a>
+          <div class="nav-dropdown-menu" role="menu">
+            <a href="/shop">All Hardware</a>
+            <a href="/shop?category=Refurbished%20Laptops">Refurbished Laptops</a>
+            <a href="/shop?category=Laptops">Business &amp; New Laptops</a>
+            <a href="/shop?category=Tiny%20PCs">Mini / Tiny PCs</a>
+            <a href="/shop?category=Desktops">Desktops &amp; Gaming PCs</a>
+            <a href="/shop?category=CCTV">CCTV Cameras &amp; DVRs</a>
+            <a href="/shop?category=Printers">Printers &amp; Scanners</a>
+            <a href="/shop?category=Accessories">Accessories &amp; Parts</a>
+            <a href="/about" style="border-top:1px solid var(--border); margin-top:4px; padding-top:8px;">About Campos Tech</a>
+          </div>
+        </div>
         <a href="/laptops" class="nav-link">Laptops</a>
-        <a href="/shop?category=Desktops" class="nav-link">Desktops</a>
-        <a href="/repair" class="nav-link active">Repair Services</a>
+        <a href="/shop?category=CCTV" class="nav-link active">CCTV Camera</a>
+        <a href="/shop?category=Printers" class="nav-link">Printers</a>
+        <a href="/repair" class="nav-link">Repair Services</a>
         <a href="/laptop-rental-goa" class="nav-link">Rentals</a>
-        <a href="/about" class="nav-link">About Us</a>
         <a href="/contact" class="nav-link">Contact</a>
       </nav>
 
@@ -254,6 +267,6 @@
     <span class="sr-only">Chat with Campos Technologies on WhatsApp</span>
   </a>
 
-  <script type="module" src="js/app.js?v=20261221a"></script>
+  <script type="module" src="js/app.js?v=20261221b"></script>
 </body>
 </html>
