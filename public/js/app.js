@@ -400,7 +400,7 @@ export function renderProducts(laptops, containerId = 'featured-products-grid', 
 
   const countEl = document.getElementById('shop-product-count');
   if (countEl) {
-    countEl.innerText = `${filtered.length} product${filtered.length === 1 ? '' : 's'} found (Live Sync)`;
+    countEl.innerText = `${filtered.length} product${filtered.length === 1 ? '' : 's'} found`;
   }
 
   if (isStateObj && activeFilter.viewMode === 'list') {
@@ -1595,6 +1595,32 @@ document.addEventListener('DOMContentLoaded', () => {
   // Skip public catalog/form bindings when app.js is imported by Local Admin
   if (document.getElementById('admin-main-panel')) return;
 
+  const syncActiveNavLink = () => {
+    const links = document.querySelectorAll('.nav-menu .nav-link');
+    if (!links.length) return;
+    links.forEach(l => l.classList.remove('active'));
+    const path = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+    const cat = (new URLSearchParams(window.location.search).get('category') || '').toLowerCase();
+    let targetHref = path;
+    if (path === '/shop' || path === '/laptops') {
+      if (cat === 'cctv') targetHref = '/shop?category=CCTV';
+      else if (cat === 'printers') targetHref = '/shop?category=Printers';
+      else if (path === '/laptops' || cat === 'laptops' || cat === 'refurbished laptops') targetHref = '/laptops';
+      else targetHref = '/shop';
+    } else if (path === '/refurbished-laptops-goa' || path === '/second-hand-laptops-panaji') {
+      targetHref = '/laptops';
+    } else if (path === '/cctv-camera-repair-installation-goa' || path === '/cctv-installation-calangute') {
+      targetHref = '/shop?category=CCTV';
+    } else if (path === '/printer-repair-service-goa') {
+      targetHref = '/shop?category=Printers';
+    } else if (path === '/chip-level-repair-goa' || path === '/laptop-repair-panaji' || path === '/laptop-repair-margao') {
+      targetHref = '/repair';
+    }
+    const activeEl = [...links].find(l => l.getAttribute('href') === targetHref);
+    if (activeEl) activeEl.classList.add('active');
+  };
+  syncActiveNavLink();
+
   injectHeaderCartControls();
 
   const productGrid = document.getElementById('featured-products-grid');
@@ -1641,7 +1667,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const hBadge = document.getElementById('shop-header-badge');
       if (hTitle) hTitle.innerText = activeCats.length > 1 ? `Shop ${activeCats.join(' & ')}` : meta.title;
       if (hSub && activeCats.length <= 1) hSub.innerText = meta.sub;
-      if (hBadge) hBadge.innerText = primaryCat && primaryCat !== 'all' ? `${meta.label} Catalogue` : 'Live Firestore Inventory';
+      if (hBadge) hBadge.innerText = primaryCat && primaryCat !== 'all' ? `${meta.label} Catalogue` : 'In-Stock Hardware Catalogue';
 
       try {
         const u = new URL(window.location.href);
@@ -1649,6 +1675,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else u.searchParams.delete('category');
         window.history.replaceState({}, '', u.pathname + (u.searchParams.toString() ? `?${u.searchParams.toString()}` : '') + u.hash);
       } catch {}
+      syncActiveNavLink();
     };
 
     const renderShopCategoryPills = () => {
