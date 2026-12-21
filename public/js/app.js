@@ -1291,7 +1291,7 @@ window.openProductGallery = function(productId) {
   const wishBtn = document.getElementById('gallery-wish-btn');
   if (wishBtn) {
     const syncWishIcon = () => {
-      const saved = getGuestWishlist().includes(item.id);
+      const saved = isInWishlist(item.id);
       wishBtn.innerHTML = saved ? ICONS.heartFilled : ICONS.heart;
       wishBtn.style.color = saved ? '#b91c1c' : '';
     };

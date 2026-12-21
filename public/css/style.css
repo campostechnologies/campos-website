@@ -2055,9 +2055,14 @@ textarea.form-control {
   max-width: 1240px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 270px 1fr;
+  grid-template-columns: 270px minmax(0, 1fr);
   gap: 28px;
   align-items: start;
+}
+
+.shop-main {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .shop-sidebar {
@@ -2406,7 +2411,7 @@ textarea.form-control {
     grid-template-columns: 1fr 1fr;
   }
   .shop-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .shop-sidebar {
     display: none;
